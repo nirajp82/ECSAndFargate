@@ -45,7 +45,8 @@ Read every line from top to bottom. The script cannot judge these, so check each
 
 **Revision summary (section 4)**
 - It stands alone: no reference to "the running example", "the diagram above", or screenshots.
-- "Purpose of this lesson" is 3-4 numbered steps ending in the problem this lesson solves.
+- An optional "Why it matters" line is one or two sentences naming a real problem; remove it if forced or obvious.
+- Each topic uses the format that reads fastest: comparisons and lists of pieces are tables (with "Use it when"), processes are numbered lists. Cut anything that only fills the template.
 - One `####` per main idea, full sentences, no arrows or shorthand.
 - Every number, setting, command, and warning in the body also appears here.
 - Has `#### When to use ...` when the lesson has options, and `#### Key takeaways` matching the 3 real-world FAQ questions.

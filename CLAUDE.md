@@ -58,7 +58,7 @@ Write for a beginner, as if explaining to a friend.
 ### Always say when to use what
 Whenever a lesson has options to choose between, say plainly when to pick each one.
 Comparison tables get a "Use it when" column. The revision summary gets a
-`#### When to use ...` topic, with one bullet per option: "**Use X** for ... For example, ..."
+`#### When to use ...` topic as a table: choice | use it when | example.
 
 ### Show, don't just name
 When the course only names a technique, show a short concrete example first, then name it.
@@ -104,11 +104,18 @@ Use as many Mermaid diagrams as help (```mermaid blocks), never ASCII box art.
 
 I revise from the top of each lesson, so it must stand on its own.
 
-- **Purpose of this lesson:** 3-4 numbered steps leading to the idea: "You are building X.
-  X needs Y. Y needs Z, and this lesson teaches Z." Say which problem the idea solves.
-- Then short opening bullets that sum up the whole lesson. When comparing things, use one
-  bullet per thing, starting with its name in bold. When describing a process, use a numbered
-  list. Never one long sentence joining ideas with "and," "while," or "then."
+- **Why it matters (optional):** one or two plain sentences naming the real problem the idea
+  solves. Leave it out when the problem is obvious. Never pad it into a forced chain of steps.
+- **Pick the format that reads fastest, not the same format every time.** Think about the
+  content before writing it:
+  - Two or more things compared on the same points: a **table**, one column per thing, one row
+    per point, ending with a "Use it when" row or column. Never a run of bullets or paragraphs.
+  - A set of named pieces: a table of piece | what it is | (service or example).
+  - Who does what: a two-column table.
+  - A process: a numbered list or a small diagram.
+  - A single idea: two or three short sentences.
+- Never one long sentence joining ideas with "and," "while," or "then."
+- Shorter is better. Keep only what I need to revise; a page should not grow just to fill the template.
 - Group by topic, with one `####` heading per main idea. Full sentences. No arrows or
   shorthand in place of words.
 - Cover every fact I need: each main idea, command, setting, number, and warning.

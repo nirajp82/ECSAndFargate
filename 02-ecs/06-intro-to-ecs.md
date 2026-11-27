@@ -47,12 +47,7 @@ flowchart LR
     class ECS now
 ```
 
-**Purpose of this lesson:**
-
-1. You package each microservice as a container image.
-2. In production you run dozens of containers on several servers, and servers fail.
-3. Deciding by hand where each container runs, and restarting it after a failure, does not scale.
-4. This lesson teaches Amazon ECS, which does that work for you, using EC2 instances as the servers.
+**Why it matters:** With many containers on many servers, something must decide where each container runs and restart it when a server fails. ECS does that job.
 
 #### Container orchestration
 
@@ -60,18 +55,24 @@ Running many containers on many servers raises the same questions all day. Which
 
 #### The pieces of ECS on EC2
 
-- **A container image** holds the application code, runtime, libraries, and configuration files.
-- **Amazon ECR** (Elastic Container Registry) stores the images. Each server pulls an image from ECR before starting a container.
-- **An ECS cluster** is a named, logical group of capacity for running containers, in one AWS region.
-- **A container instance** is an EC2 instance registered to the cluster. It runs an operating system, a container runtime such as Docker, and the ECS container agent.
-- **The ECS container agent** is a small program on each instance. It connects the instance to ECS and starts or stops containers when ECS says so.
-- **A capacity provider** tells ECS where the capacity comes from. With EC2, it points at an Auto Scaling group of EC2 instances.
+| Piece | Service | What it does |
+|:---|:---|:---|
+| Container image | (built by you) | Holds the application code, runtime, libraries, and configuration files. |
+| Image registry | Amazon ECR (Elastic Container Registry) | Stores the images. Each server pulls an image from ECR before starting a container. |
+| Cluster | Amazon ECS | A named, logical group of capacity for running containers, in one AWS region. |
+| Container instance | Amazon EC2 | An EC2 instance registered to the cluster. It runs an operating system, a container runtime such as Docker, and the ECS container agent. |
+| ECS container agent | Amazon ECS (runs on each instance) | Connects the instance to ECS, and starts or stops containers when ECS says so. |
+| Capacity provider | Amazon ECS | Tells ECS where the capacity comes from. With EC2, it points at an Auto Scaling group of EC2 instances. |
 
 #### Who does what with EC2
 
-- **ECS** chooses the instance for each container, starts and stops containers, and replaces failed containers.
-- **You** choose the instance type and count, patch the operating system, and update the AMI (the machine image the instances start from).
-- **Use the Amazon Linux 2023 ECS-optimized AMI**, which comes with the ECS agent and a container runtime installed.
+| ECS does | You do |
+|:---|:---|
+| Choose the instance for each container | Choose the instance type and count |
+| Start and stop containers | Patch the operating system |
+| Replace failed containers | Update the AMI (the machine image the instances start from) |
+
+Use the Amazon Linux 2023 ECS-optimized AMI, which comes with the ECS agent and a container runtime installed.
 
 #### Scaling the EC2 instances
 
@@ -84,18 +85,22 @@ Running many containers on many servers raises the same questions all day. Which
 
 #### Integration with other AWS services
 
-- **Elastic Load Balancing (ELB):** An Application Load Balancer spreads incoming requests across the copies of a service.
-- **IAM:** A task IAM role gives containers permission to call other AWS services, such as reading from Amazon S3.
-- **CloudWatch Logs:** Collects the output of every container in one place.
-- **AWS Systems Manager:** Helps you patch and manage the EC2 instances.
+| Service | What it does for ECS |
+|:---|:---|
+| Elastic Load Balancing (ELB) | An Application Load Balancer spreads incoming requests across the copies of a service. |
+| IAM | A task IAM role gives containers permission to call other AWS services, such as reading from Amazon S3. |
+| CloudWatch Logs | Collects the output of every container in one place. |
+| AWS Systems Manager | Helps you patch and manage the EC2 instances. |
 
 #### When to use each capacity option
 
-- **Use EC2 instances** when you need control of the servers. For example, GPU instances, a specific instance type, or software installed on the host.
-- **Use ECS Managed Instances** when you want EC2 instance types but want AWS to provision, patch, and scale them.
-- **Use Fargate** when you do not want to think about servers at all. A later lesson covers Fargate.
-- **Use an ECS-created Auto Scaling group** in most cases. ECS then scales the instances to match the containers.
-- **Use your own Auto Scaling group** only when you need custom scaling rules, such as scaling on a business metric.
+| Choice | Use it when | Example |
+|:---|:---|:---|
+| EC2 instances | You need control of the servers. | GPU instances, a specific instance type, or software on the host. |
+| ECS Managed Instances | You want EC2 instance types, but want AWS to provision, patch, and scale them. | GPU instances without the patching work. |
+| Fargate | You do not want to think about servers at all. | Any web API or batch job with no special hardware. |
+| ECS-created Auto Scaling group | Almost always, when you use EC2. ECS scales the instances to match the containers. | A normal web service. |
+| Your own Auto Scaling group | You need custom scaling rules. | Scaling on a business metric, such as queue length. |
 
 #### Key takeaways
 

@@ -48,20 +48,17 @@ flowchart LR
     class CT now
 ```
 
-**Purpose of this lesson:**
-
-1. You want to run microservices on AWS with Amazon ECS and Fargate.
-2. Each microservice must run the same way on a laptop, in testing, and in production.
-3. Running each one in its own virtual machine works, but wastes a lot of memory, CPU, and disk.
-4. This lesson teaches *containers*, a lighter way to package each microservice so it runs the same everywhere.
+**Why it matters:** An app that works on a laptop often fails on a server with different software. A container carries everything the app needs, so it runs the same everywhere.
 
 **The main ideas:**
 
-- **A container** is a package holding an application plus everything it needs: libraries, configuration files, and runtime.
-- **A virtual machine** holds a complete operating system for every application.
-- **A container host** is the machine with one operating system and a container engine that runs many containers.
-- **An image** is the read-only template a container starts from.
-- **A registry** is a store of images that hosts download from.
+| Thing | What it is | Everyday comparison |
+|:---|:---|:---|
+| Container | A package holding an app plus everything it needs: libraries, configuration files, and runtime | A packed lunchbox |
+| Virtual machine | A complete operating system for every app | A whole separate kitchen per meal |
+| Container host | The machine with one operating system and a container engine that runs many containers | The table the lunchboxes sit on |
+| Image | The read-only template a container starts from | The recipe |
+| Registry | A store of images that hosts download from | The recipe library |
 
 #### The problem containers solve
 
@@ -73,10 +70,15 @@ A container holds the application code, its dependencies, its libraries, its con
 
 #### Containers versus virtual machines
 
-- **A virtual machine** runs on a hypervisor, such as VMware ESXi or Hyper-V. Each VM has its own full operating system. Four VMs means four operating systems using memory, CPU, and disk.
-- **A container** runs on a container engine, such as Docker, on one shared operating system. Four containers share one kernel. They are smaller, use less memory and CPU, and start in seconds.
-- Containers share the kernel, so their isolation is weaker than a VM's. VMs are the better choice when you need strong isolation or a different operating system.
-- Containers started from the same image share the image's read-only files. Each container gets its own thin writable layer, which is deleted with the container.
+| | Virtual machine (VM) | Container |
+|:---|:---|:---|
+| Runs on | A hypervisor, such as VMware ESXi or Hyper-V | A container engine, such as Docker |
+| Operating system | Each VM has its own full operating system | All containers share the host's one kernel |
+| Four of them use | Four operating systems' worth of memory, CPU, and disk | One operating system, plus each app's own files |
+| Size and start time | Gigabytes; starts in minutes | Megabytes; starts in seconds |
+| Isolation | Strong: separate kernels | Weaker: a shared kernel |
+| Files | Each VM has its own disk | Containers from one image share its read-only files. Each gets a thin writable layer, deleted with the container. |
+| Use it when | You need strong isolation or a different operating system. | You want small, fast, dense packaging for each microservice. |
 
 #### The container host
 
@@ -94,17 +96,21 @@ With Docker, the build command is `docker build -t python-app -f Dockerfile app`
 
 #### How this maps to AWS
 
-- **The registry** on AWS is Amazon Elastic Container Registry (ECR).
-- **The container host**, with ECS on EC2, is an EC2 instance (a virtual server in AWS) that you manage. It is usually built from the Amazon ECS-optimized AMI, a ready-made machine image with Docker and the ECS agent installed.
-- **The container host**, with ECS on Fargate, is managed by AWS. You never see it. Each Fargate task (one or more containers that run together) gets its own kernel.
-- **Warning:** The Amazon Linux 2 version of the ECS-optimized AMI reached end of life on June 30, 2026. Use the Amazon Linux 2023 version for new EC2 container hosts.
+| Idea | On AWS with ECS on EC2 | On AWS with ECS on Fargate |
+|:---|:---|:---|
+| Registry | Amazon Elastic Container Registry (ECR) | Amazon ECR |
+| Container host | An EC2 instance (a virtual server in AWS) that you manage, usually built from the Amazon ECS-optimized AMI, a ready-made machine image with Docker and the ECS agent installed | Managed by AWS, and you never see it |
+| Kernel | Shared by all containers on the instance | Each Fargate task (one or more containers that run together) gets its own kernel |
+| Use it when | You need control of the host, such as a special instance type or GPUs. | You do not want to manage any servers. |
+
+**Warning:** The Amazon Linux 2 version of the ECS-optimized AMI reached end of life on June 30, 2026. Use the Amazon Linux 2023 version for new EC2 container hosts.
 
 #### When to use each
 
-- **Use a container** for a microservice that should start fast, pack densely onto servers, and run the same everywhere. For example, a .NET web API that runs as five copies.
-- **Use a virtual machine** when the application needs its own operating system or kernel, or strong isolation from other workloads. For example, an old Windows application that needs a full desktop environment.
-- **Use ECS on EC2** when you need control of the container host, such as a special instance type or GPUs.
-- **Use ECS on Fargate** when you do not want to manage any servers.
+| Choice | Use it when | Example |
+|:---|:---|:---|
+| A container | The app should start fast, pack densely onto servers, and run the same everywhere. | A .NET web API that runs as five copies. |
+| A virtual machine | The app needs its own operating system or kernel, or strong isolation. | An old Windows app that needs a full desktop environment. |
 
 #### Key takeaways
 
@@ -245,60 +251,40 @@ The image above still holds Ubuntu's *files*, such as its package manager and sh
 
 ### 3. Containers versus virtual machines
 
-[Docker versus VMs in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_01_DockerOverview.md) already has the full comparison table. This section adds diagrams and what ECS changes.
+[Docker versus VMs in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_01_DockerOverview.md) has the full comparison.
 
-#### Four applications on VMs
-
-On a server running a hypervisor, each application gets its own VM. Each VM runs a complete operating system, even if all four are the same one.
+#### Four applications, two ways
 
 ```mermaid
-flowchart TB
-    subgraph SERVER["Physical server"]
-        subgraph HV["Hypervisor (VMware ESXi or Hyper-V)"]
-            subgraph VM1["VM 1"]
-                A1["App 1 + libraries"] --- OS1["Full OS"]
-            end
-            subgraph VM2["VM 2"]
-                A2["App 2 + libraries"] --- OS2["Full OS"]
-            end
-            subgraph VM3["VM 3"]
-                A3["App 3 + libraries"] --- OS3["Full OS"]
-            end
-            subgraph VM4["VM 4"]
-                A4["App 4 + libraries"] --- OS4["Full OS"]
-            end
-        end
+flowchart LR
+    subgraph VMS["On VMs: four full operating systems"]
+        direction TB
+        V1["App 1 + Full OS"]
+        V2["App 2 + Full OS"]
+        V3["App 3 + Full OS"]
+        V4["App 4 + Full OS"]
+        HV["Hypervisor<br/>(VMware ESXi or Hyper-V)"]
+        V1 & V2 & V3 & V4 --> HV
+    end
+    subgraph CTS["In containers: one shared kernel"]
+        direction TB
+        C1["App 1"]
+        C2["App 2"]
+        C3["App 3"]
+        C4["App 4"]
+        ENG["Container engine (Docker)"]
+        OS["One operating system and kernel"]
+        C1 & C2 & C3 & C4 --> ENG --> OS
     end
     classDef os fill:#cf222e,stroke:#ff7b72,color:#ffffff
-    class OS1,OS2,OS3,OS4 os
-```
-
-Four operating systems means four times the memory, CPU, and disk spent on operating systems alone.
-
-#### Four applications in containers
-
-On a container host, there is one operating system. A container engine sits on top of it, and the four containers share that one kernel.
-
-```mermaid
-flowchart TB
-    subgraph HOST["Container host (physical server or VM)"]
-        C1["Container 1<br/>App + libraries"]
-        C2["Container 2<br/>App + libraries"]
-        C3["Container 3<br/>App + libraries"]
-        C4["Container 4<br/>App + libraries"]
-        ENG["Container engine (Docker)"]
-        OS["One operating system and kernel<br/>the container host OS"]
-        C1 --> ENG
-        C2 --> ENG
-        C3 --> ENG
-        C4 --> ENG
-        ENG --> OS
-    end
     classDef ct fill:#1a7f37,stroke:#3fb950,color:#ffffff
-    classDef os fill:#1f6feb,stroke:#58a6ff,color:#ffffff
+    classDef base fill:#1f6feb,stroke:#58a6ff,color:#ffffff
+    class V1,V2,V3,V4 os
     class C1,C2,C3,C4 ct
-    class ENG,OS os
+    class HV,ENG,OS base
 ```
+
+On VMs, four operating systems spend four times the memory, CPU, and disk on operating systems alone. In containers, the four apps share one kernel and add only their own files.
 
 #### What is shared and what is not
 
@@ -319,11 +305,7 @@ Think of a printed worksheet under a sheet of tracing paper. Three students shar
 | Size | Gigabytes | Megabytes to a few hundred megabytes |
 | Start time | Minutes, because the OS boots | Seconds, because only the app starts |
 | Isolation | Strong: separate kernels | Weaker: shared kernel |
-
-| Option | Use it when |
-|:---|:---|
-| Virtual machine | The app needs its own OS or kernel, a different OS from the host, or strong isolation. |
-| Container | You run many small services, such as microservices, and want fast starts and dense packing. |
+| Use it when | The app needs its own OS or kernel, a different OS from the host, or strong isolation. | You run many small services, such as microservices, and want fast starts and dense packing. |
 
 Containers and VMs often work together. In AWS, your containers usually run inside VMs: EC2 instances for ECS on EC2, or isolated virtual environments that AWS manages for Fargate.
 

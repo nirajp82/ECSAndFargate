@@ -44,17 +44,18 @@ flowchart LR
     class CT,ECS next
 ```
 
-**Purpose of this lesson:**
-
-1. You want to run real applications on AWS using Amazon ECS and Fargate.
-2. ECS and Fargate run containers, and containers work best when each one holds one small, focused program.
-3. To get small, focused programs, you must first split your application into pieces. This lesson teaches that way of building software, called *microservices*.
-4. Microservices solve a problem: one big application is hard to fix, scale, and update.
+**Why it matters:** ECS and Fargate run containers, and a container works best when it holds one small program. Microservices are how you split an application into those small programs.
 
 **The two ways to build an application:**
 
-- **A monolith** is one big program. Every feature lives in the same code and is deployed together.
-- **Microservices** are many small programs. Each does one job and talks to the others through an API.
+| | Monolith | Microservices |
+|:---|:---|:---|
+| Shape | One big program | Many small programs, one job each |
+| How parts talk | Function calls inside one program | An API, usually over HTTP |
+| A bug in one part | Can crash the whole app | Stops only that one feature |
+| Scaling | Copy the whole app | Add copies of only the busy service |
+| Releasing a change | Rebuild and redeploy everything | Redeploy one service |
+| Languages | One for the whole app | Each service can use its own |
 
 #### Monoliths
 
@@ -66,27 +67,34 @@ A microservice is a small program that does one job, such as customer records or
 
 #### The benefits of microservices
 
-- **Resilience:** If one service fails, the rest keep working. Only that one feature stops.
-- **Flexible scaling:** You add copies of only the busy service. Adding copies is called horizontal scaling. You can remove copies when demand drops, which saves money.
-- **Easy deployment:** A team can release a new version of one service next to the old one, then remove the old one. Nothing else changes.
-- **Technology freedom:** Each team picks the language that suits its service, as long as it follows the API.
-- **Agility:** Small teams work on separate services at the same time, so features ship faster.
+| Benefit | What it means |
+|:---|:---|
+| Resilience | If one service fails, only that one feature stops. |
+| Flexible scaling | You add copies of only the busy service (*horizontal scaling*), and remove them when demand drops. |
+| Easy deployment | A new version of one service runs next to the old one, then replaces it. |
+| Technology freedom | Each team picks the language for its service, as long as it follows the API. |
+| Agility | Small teams work on separate services at once, so features ship faster. |
+| Reusable code | A service built for one job can serve other applications too. |
 
 #### The costs of microservices
 
-- Services talk over a network, so each call is slower than a call inside one program and can fail.
-- Finding a bug can mean tracing one request across many services.
-- You must deploy, monitor, and secure many programs instead of one.
-- Each service should own its own data. A shared database ties the services back together.
+| Cost | What it means |
+|:---|:---|
+| Network calls | Services talk over a network, so each call is slower than a call inside one program, and can fail. |
+| Harder debugging | Finding a bug can mean tracing one request across many services. |
+| More to run | You deploy, monitor, and secure many programs instead of one. |
+| Separate data | Each service should own its data. A shared database ties the services back together. |
 
 #### Ways to release a new version of one service
 
 A new version of one service runs next to the old one while requests move over. A load balancer, such as AWS Elastic Load Balancing (ELB), decides which version gets each request. Amazon ECS supports four deployment strategies.
 
-- **Use a rolling update** for the simplest release. ECS replaces old copies with new ones a few at a time. For example, six copies of a service are swapped two at a time.
-- **Use a blue/green deployment** when you need a clean switch and a fast way back. A full new copy (green) runs next to the old one (blue). All requests then move to green at once.
-- **Use a canary deployment** when a few real users should try the new version first. For example, 10% of requests go to version 2, then all of them once it works.
-- **Use a linear deployment** for a slow, steady move. For example, 10% more requests move to version 2 every few minutes.
+| Strategy | How requests move to the new version | Example | Use it when |
+|:---|:---|:---|:---|
+| Rolling update | ECS replaces old copies with new ones a few at a time. | Six copies are swapped two at a time. | You want the simplest release. |
+| Blue/green | A full new copy (green) runs next to the old one (blue). All requests then move to green at once. | Switch all traffic at 9 a.m., switch back if errors appear. | You need a clean switch and a fast way back. |
+| Canary | A small share moves first, then the rest. | 10% of requests go to version 2, then all of them once it works. | A few real users should try the new version first. |
+| Linear | Equal shares move at fixed intervals. | 10% more requests move every few minutes. | You want a slow, steady move. |
 
 #### Microservices in the cloud
 
@@ -94,8 +102,10 @@ AWS defines microservices as small, independent services that communicate over w
 
 #### When to use each approach
 
-- **Use a monolith** for a small application, a small team, or a new product whose shape is still changing. For example, a three-person startup building its first version.
-- **Use microservices** when parts of the application need to scale, change, or fail independently, and several teams work on it. For example, an online shop where search traffic is ten times the checkout traffic.
+| Choice | Use it when | Example |
+|:---|:---|:---|
+| Monolith | The app and team are small, or the product's shape is still changing. | A three-person startup building its first version. |
+| Microservices | Parts must scale, change, or fail on their own, and several teams work on the app. | An online shop where search traffic is ten times the checkout traffic. |
 
 #### Key takeaways
 
@@ -277,17 +287,7 @@ Suppose agents complain that the CRM is slow on Monday mornings. You run three c
 
 Later in the month, managers run heavy end-of-month reports. Now you add copies of the reporting service and remove the extra CRM copies. You only pay for the computing power each service needs at that moment.
 
-```mermaid
-flowchart LR
-    WEB["Web interface"] --> CRM1["CRM copy 1"]
-    WEB --> CRM2["CRM copy 2"]
-    WEB --> CRM3["CRM copy 3"]
-    WEB --> REP["Reporting<br/>one copy"]
-    classDef svc fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    class CRM1,CRM2,CRM3 svc
-```
-
-Amazon ECS does this kind of scaling for you in later lessons. You will set how many copies of each service should run.
+Amazon ECS does this kind of scaling for you. You set how many copies of each service should run.
 
 #### Benefit 3: easy deployment
 
@@ -299,20 +299,6 @@ A developer builds version 2 of the CRM service. The steps are:
 4. The team stops CRM version 1.
 
 Only the CRM code changed. The web interface, the reporting service, and the database needed no new code, no new tests, and no redeploy.
-
-```mermaid
-sequenceDiagram
-    participant Dev as Developer
-    participant Web as Web interface
-    participant V1 as CRM version 1
-    participant V2 as CRM version 2
-    Dev->>V2: Start version 2 next to version 1
-    Web->>V1: Most requests still go here
-    Web->>V2: Some requests go to version 2
-    Dev->>Web: Version 2 works, send all requests there
-    Web->>V2: All requests
-    Dev->>V1: Stop version 1
-```
 
 #### What this kind of release is called
 

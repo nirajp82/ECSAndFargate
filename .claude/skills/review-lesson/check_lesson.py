@@ -100,8 +100,11 @@ def check(path: Path):
     # 4. Revision summary contents
     body = "\n".join(lines)
     rs = body.split("### Revision summary", 1)[-1].split("\n### Words to know", 1)[0]
-    if "**Purpose of this lesson:**" not in rs:
-        add("ERROR", "summary", "Revision summary lacks '**Purpose of this lesson:**'.")
+    if "**Purpose of this lesson:**" in rs:
+        add("WARN", "summary", "'Purpose of this lesson' is no longer used; use an optional one-or-two-sentence 'Why it matters' line, or nothing.")
+    # Comparisons should be tables: flag runs of 3+ bold-led bullets in the summary
+    if re.search(r"(?m)(^- \*\*[^*]+\*\*.*\n){3,}", rs.split("#### Key takeaways", 1)[0]):
+        add("WARN", "summary", "Run of 3+ bold-led bullets in the revision summary; a comparison or list of pieces reads better as a table.")
     if "```mermaid" not in rs:
         add("ERROR", "summary", "Revision summary lacks an overview Mermaid diagram.")
     if "#### Key takeaways" not in rs:
