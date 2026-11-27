@@ -32,91 +32,82 @@
 
 ```mermaid
 flowchart LR
-    subgraph L4["Lesson 4"]
-        MS["Microservices<br/>small programs, one job each"]
+    subgraph APP["Your application"]
+        MS["Microservice<br/>small program, one job"]
     end
-    subgraph L5["This lesson"]
-        CT["Containers<br/>package each microservice<br/>with everything it needs"]
+    subgraph PKG["Packaging"]
+        CT["Container<br/>the program plus<br/>everything it needs"]
     end
-    subgraph LATER["Later lessons"]
-        ECS["Amazon ECS and Fargate<br/>run the containers on AWS"]
+    subgraph AWS["AWS"]
+        ECR["Amazon ECR<br/>stores the images"]
+        ECS["Amazon ECS and Fargate<br/>run the containers"]
     end
-    MS -->|"each one runs in a"| CT --> ECS
+    MS -->|"packed into a"| CT -->|"image pushed to"| ECR --> ECS
     classDef past fill:#3d444d,stroke:#8b949e,color:#ffffff
     classDef now fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    class MS,ECS past
+    class MS,ECR,ECS past
     class CT now
 ```
 
 **Why it matters:** An app that works on a laptop often fails on a server with different software. A container carries everything the app needs, so it runs the same everywhere.
 
-**The main ideas:**
+#### Containers and the pieces around them
 
-| Thing | What it is | Everyday comparison |
+A container is a package that holds an application with everything it needs to run, isolated from other containers. It runs on a container host and starts from an image stored in a registry.
+
+| Piece | What it is | Everyday comparison |
 |:---|:---|:---|
-| Container | A package holding an app plus everything it needs: libraries, configuration files, and runtime | A packed lunchbox |
-| Virtual machine | A complete operating system for every app | A whole separate kitchen per meal |
+| Container | The app plus its runtime, libraries, and configuration files, running on its own | A packed lunchbox |
+| Image | The read-only template a container starts from | A cake mould |
+| Container engine | The software that builds images and runs containers, such as Docker | The factory |
 | Container host | The machine with one operating system and a container engine that runs many containers | The table the lunchboxes sit on |
-| Image | The read-only template a container starts from | The recipe |
-| Registry | A store of images that hosts download from | The recipe library |
+| Registry | A store of images that hosts download from, such as Docker Hub or Amazon ECR | The warehouse |
 
-#### The problem containers solve
-
-Software moves from a developer's laptop to a test environment, then staging, then production. Each place can differ in installed software versions, security policies, and network settings. Any difference can make the application fail. A container carries the application together with everything it needs, so these differences no longer matter. The name comes from shipping containers, which move between ships, trains, and trucks without anyone touching what is inside.
-
-#### What a container holds
-
-A container holds the application code, its dependencies, its libraries, its configuration files, and the runtime it needs, such as a specific Python version. A container has no kernel of its own. It uses the host's kernel. Most images still include an operating system's files, such as Ubuntu's tools.
+A container has no kernel of its own; it uses the host's kernel. Most images still include an operating system's files, such as Ubuntu's tools.
 
 #### Containers versus virtual machines
 
-| | Virtual machine (VM) | Container |
+A virtual machine (VM) is a whole simulated computer with its own operating system. A container shares the host's one kernel, so it is much smaller and faster.
+
+| | Virtual machine | Container |
 |:---|:---|:---|
 | Runs on | A hypervisor, such as VMware ESXi or Hyper-V | A container engine, such as Docker |
-| Operating system | Each VM has its own full operating system | All containers share the host's one kernel |
-| Four of them use | Four operating systems' worth of memory, CPU, and disk | One operating system, plus each app's own files |
+| Operating system | Each VM has its own, with its own kernel | All containers share the host's kernel |
 | Size and start time | Gigabytes; starts in minutes | Megabytes; starts in seconds |
 | Isolation | Strong: separate kernels | Weaker: a shared kernel |
-| Files | Each VM has its own disk | Containers from one image share its read-only files. Each gets a thin writable layer, deleted with the container. |
+| Files | Its own disk | Shares the image's read-only files, plus a thin writable layer that is deleted with the container |
 | Use it when | You need strong isolation or a different operating system. | You want small, fast, dense packaging for each microservice. |
-
-#### The container host
-
-A container host is the machine that runs containers. It can be a physical server or a VM. It needs a compatible operating system and a container engine. Linux containers need a Linux host, and Windows containers need a Windows host. VMware's Photon OS is a small Linux built to be a container host.
 
 #### From source code to running container
 
-1. The developer writes the source code.
-2. The developer lists the dependencies: the libraries, runtime, and operating system the code needs.
-3. The container engine builds an image from the code and dependencies. An image is a template.
-4. The developer pushes the image to a registry, such as Docker Hub or Amazon ECR.
-5. A container host pulls the image and starts as many containers from it as needed.
-
-With Docker, the build command is `docker build -t python-app -f Dockerfile app`. The `-t` flag names the image, `-f` picks the Dockerfile, and the last word is the build folder. The run command is `docker run --rm python-app`, where `--rm` deletes the container when it exits. `docker push` uploads an image to a registry, and `docker pull` downloads one.
+1. The developer writes the source code and lists its dependencies in a Dockerfile.
+2. The container engine builds an image: `docker build -t python-app -f Dockerfile app`.
+3. The developer pushes the image to a registry with `docker push`.
+4. A container host pulls the image with `docker pull` and starts as many containers as needed with `docker run`.
 
 #### How this maps to AWS
 
-| Idea | On AWS with ECS on EC2 | On AWS with ECS on Fargate |
+| Idea | ECS on EC2 | ECS on Fargate |
 |:---|:---|:---|
 | Registry | Amazon Elastic Container Registry (ECR) | Amazon ECR |
-| Container host | An EC2 instance (a virtual server in AWS) that you manage, usually built from the Amazon ECS-optimized AMI, a ready-made machine image with Docker and the ECS agent installed | Managed by AWS, and you never see it |
-| Kernel | Shared by all containers on the instance | Each Fargate task (one or more containers that run together) gets its own kernel |
-| Use it when | You need control of the host, such as a special instance type or GPUs. | You do not want to manage any servers. |
+| Container host | An EC2 instance you manage, usually from the Amazon ECS-optimized AMI | Managed by AWS; you never see it |
+| Kernel | Shared by all containers on the instance | Each task gets its own kernel |
+| Use it when | You need control of the host, such as GPUs or a special instance type. | You do not want to manage any servers. |
 
-**Warning:** The Amazon Linux 2 version of the ECS-optimized AMI reached end of life on June 30, 2026. Use the Amazon Linux 2023 version for new EC2 container hosts.
+**Warning:** The Amazon Linux 2 ECS-optimized AMI reached end of life on June 30, 2026. Use the Amazon Linux 2023 version for new EC2 container hosts.
 
-#### When to use each
+#### When to use a container or a VM
 
 | Choice | Use it when | Example |
 |:---|:---|:---|
 | A container | The app should start fast, pack densely onto servers, and run the same everywhere. | A .NET web API that runs as five copies. |
-| A virtual machine | The app needs its own operating system or kernel, or strong isolation. | An old Windows app that needs a full desktop environment. |
+| A virtual machine | The app needs its own operating system or kernel, or strong isolation. | An old Windows app that needs a full desktop. |
 
 #### Key takeaways
 
-- **A developer says "it works on my laptop" but it fails in production:** Package the app as a container image. The same files and runtime then run everywhere.
-- **A manager asks why not just use VMs:** Each VM carries a whole operating system. Containers share one kernel, so more applications fit on the same hardware, and they start faster.
-- **A security reviewer worries that containers share a kernel:** That is true on a shared host. Fargate gives each task its own kernel, and VMs give the strongest isolation.
+- **A developer says "it works on my laptop" but it fails on the test server:** Package the app as a container image. The same files and runtime then run everywhere.
+- **A manager asks why the team should move from one VM per service to containers:** Each VM carries a whole operating system. Containers share one kernel, so more services fit on the same hardware and start in seconds.
+- **A security reviewer worries that containers share a kernel:** That is true on one EC2 instance, so keep its AMI patched. Fargate gives each task its own kernel.
 
 ---
 
@@ -134,21 +125,16 @@ With Docker, the build command is `docker build -t python-app -f Dockerfile app`
 | Container | A running package that holds an application and everything it needs, isolated from other containers. |
 | Virtual machine (VM) | A full computer, including its own operating system, simulated in software on a real server. |
 | Hypervisor | The software that runs VMs on a physical server. VMware ESXi and Microsoft Hyper-V are examples. |
-| vSphere | VMware's product for managing ESXi hosts and their VMs. |
 | Kernel | The core of an operating system. It talks to the hardware and shares memory and CPU between programs. |
 | Container engine | Software that builds images and starts, stops, and removes containers. Docker is one. It is also called the container runtime. |
 | Container host | The machine, physical or virtual, that runs the container engine and the containers. |
-| Container host OS | The operating system on the container host. |
 | Image (container image) | A read-only template that holds the application and its dependencies. Containers start from it. |
-| Registry (container registry) | A store of images. Developers push images in, and hosts pull images out. |
-| Docker Hub | A public registry run by Docker. |
+| Registry (container registry) | A store of images. Developers push images in, and hosts pull images out. Docker Hub is a public one. |
 | Amazon ECR (Elastic Container Registry) | AWS's managed container registry. |
-| Photon OS | A small Linux operating system from VMware, built to run containers. |
 | Writable layer | A thin, private storage layer Docker adds on top of the image for each container. It is deleted with the container. |
 | Volume | Storage that lives outside the container, so its data survives when the container is deleted. |
 | Amazon EC2 instance | A virtual server that you rent in AWS. |
 | AMI (Amazon Machine Image) | A saved disk image that AWS uses to start an EC2 instance, including its operating system. |
-| Amazon ECS (Elastic Container Service) | The AWS service that starts, stops, and places containers on container hosts. |
 | AWS Fargate | A way to run ECS containers where AWS manages the container hosts for you. |
 | Task | ECS's word for one or more containers that run together. |
 
@@ -156,55 +142,32 @@ With Docker, the build command is `docker build -t python-app -f Dockerfile app`
 
 ### 1. The problem: software breaks when it moves
 
+Software moves from a developer's laptop to test, staging, and production, and each place can have different software installed. A difference in any of them can make the application fail, which is the problem containers solve.
+
 #### The running example
 
-My Docker sample app `Python_App` is a tiny Python program. It is one microservice that prints a greeting. This lesson follows it from source code to a running container:
+My Docker sample app `Python_App` is a tiny Python program that prints a greeting. This lesson follows it from source code to a running container:
 
 ```text
 C:\Projects\Personal\Docker\BuildDockerImage\Python_App\
 ├── Dockerfile        <- the build instructions, written by the developer, read by Docker
 └── app\
-    └── app.py        <- the source code, written by the developer
+    └── app.py        <- the source code: print("Pranam from python app!")
 ```
-
-`app.py` holds one line:
-
-```python
-print("Pranam from python app!")
-```
-
-#### The journey of a piece of software
-
-A developer writes the Python app on their laptop. It then moves through several environments:
-
-```mermaid
-flowchart LR
-    DEV["Developer's laptop<br/>Python 3.12"] --> TEST["Test server<br/>Python 3.10"]
-    TEST --> STAGE["Staging<br/>stricter security rules"]
-    STAGE --> PROD["Production<br/>VM in a private or public cloud"]
-    classDef env fill:#9a6700,stroke:#d29922,color:#ffffff
-    class DEV,TEST,STAGE,PROD env
-```
-
-Each environment can be a different kind of machine. It might be a physical server, or a VM in the company's own data centre. It might also be a VM in a public cloud such as AWS.
 
 #### What goes wrong
 
-Environments differ in three main ways:
-
-| Difference | Example |
+| Difference between environments | Example |
 |:---|:---|
 | Software dependencies | The laptop has Python 3.12, but the test server has Python 3.10. A feature the code uses does not exist in 3.10. |
 | Security policies | Staging blocks writing to a folder the app writes to on the laptop. |
-| Network environment | Production uses a different DNS server (the service that turns names into network addresses), so the app cannot find the database by name. |
+| Network environment | Production uses a different DNS server (the service that turns names into network addresses), so the app cannot find the database. |
 
-In the VM world, the developer depends on the operations team to install the right versions on each server. If another application on the same server needs a different version of Python or Java, the team must keep both versions working side by side. Waiting for the operations team and untangling version clashes slows every release.
+Without containers, the developer waits for the operations team to install the right versions on each server. If two apps on one server need different Python versions, the team must keep both working. That slows every release.
 
 #### The shipping container idea
 
-A shipping container is a standard steel box. A crane can lift it from a ship onto a train or a truck, and nobody opens it on the way. The goods arrive exactly as they were packed.
-
-A software container works the same way. You pack the application with everything it needs once. Then any machine with a container engine can run it, and the contents arrive unchanged.
+A shipping container is a standard steel box. A crane lifts it from a ship onto a train or a truck, and nobody opens it on the way. A software container works the same way: you pack the app once, and any machine with a container engine runs it unchanged.
 
 > **Remember this:** A container packs the app with everything it needs, so it runs the same everywhere.
 
@@ -212,19 +175,17 @@ A software container works the same way. You pack the application with everythin
 
 ### 2. What a container holds
 
-#### The contents
+A container holds your application plus the runtime, libraries, configuration files, and other programs it needs. It does not hold a kernel: it borrows the kernel of the host it runs on.
 
 | Item | What it is | In the Python app |
 |:---|:---|:---|
 | Application | The code you wrote. | `app.py` |
 | Runtime | The software that runs the code. | Python 3 |
-| Libraries | Ready-made code the app uses. | None in this tiny app. A real app might use `requests` for HTTP calls. |
+| Libraries | Ready-made code the app uses. | None here. A real app might use `requests` for HTTP calls. |
 | Configuration files | Settings that control how the app runs. | None here. A real app might have `config.json`. |
 | Other binaries | Other programs the app needs. | The Ubuntu tools that come with the base image. |
 
-#### The Dockerfile says what goes in
-
-The developer lists the contents in a Dockerfile. Here is the `Python_App` Dockerfile, with comments:
+The developer lists the contents in a Dockerfile. Here is the `Python_App` Dockerfile:
 
 ```dockerfile
 # Start from the Ubuntu image: this brings Ubuntu's files and tools, but not a kernel
@@ -237,13 +198,9 @@ COPY . /app
 CMD ["python3", "/app/app.py"]
 ```
 
-[Dockerfiles in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_02_DockerFile.md) explain each instruction in detail.
+[Dockerfiles in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_02_DockerFile.md) explain each instruction.
 
-#### What a container does not hold
-
-A container does not hold a kernel. Every container on a host uses the host's kernel. This is why a container starts in seconds: there is no operating system to boot, only a program to start.
-
-The image above still holds Ubuntu's *files*, such as its package manager and shell. A container has no kernel of its own, but it usually carries an operating system's files.
+Because there is no kernel inside, a container starts in seconds: there is no operating system to boot, only a program to start. The image still carries Ubuntu's *files*, such as its package manager and shell.
 
 > **Remember this:** A container brings its own files, but borrows the host's kernel.
 
@@ -251,9 +208,7 @@ The image above still holds Ubuntu's *files*, such as its package manager and sh
 
 ### 3. Containers versus virtual machines
 
-[Docker versus VMs in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_01_DockerOverview.md) has the full comparison.
-
-#### Four applications, two ways
+A virtual machine is a complete computer simulated in software, with its own operating system and kernel. Containers skip that layer and share the host's kernel. [Docker versus VMs in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_01_DockerOverview.md) has the full comparison.
 
 ```mermaid
 flowchart LR
@@ -284,30 +239,15 @@ flowchart LR
     class HV,ENG,OS base
 ```
 
-On VMs, four operating systems spend four times the memory, CPU, and disk on operating systems alone. In containers, the four apps share one kernel and add only their own files.
+Four VMs spend four operating systems' worth of memory, CPU, and disk before any app runs. Four containers share one kernel and add only their own files.
 
 #### What is shared and what is not
 
-Two different things are shared:
+Containers started from the same image share two things: the host's **kernel**, and the image's **read-only files**. On top, each container gets its own thin *writable layer*. When the app writes a file, the file goes into that layer, and other containers cannot see it. Deleting the container deletes its writable layer, and the image stays unchanged ([Docker docs: Storage drivers](https://docs.docker.com/engine/storage/drivers/)).
 
-1. **The kernel.** Every container on the host uses the host's one kernel.
-2. **Image files.** If three containers start from the same image, they share that image's files. The image files are read-only, so no container can change them.
+Think of a printed worksheet under tracing paper. Three students share the worksheet, but each writes on their own tracing paper.
 
-Each container also gets its own thin writable layer on top. When the app writes a file, the file goes into that container's own layer. The other containers do not see it. When you delete the container, its writable layer is deleted too, and the image stays unchanged ([Docker docs: Storage drivers](https://docs.docker.com/engine/storage/drivers/)).
-
-Think of a printed worksheet under a sheet of tracing paper. Three students share the same worksheet, but each writes on their own tracing paper. Throw away the tracing paper, and the worksheet is still clean.
-
-#### Side by side
-
-| | Virtual machine | Container |
-|:---|:---|:---|
-| Contains | A full OS, including its own kernel, plus the app | The app and its files; uses the host's kernel |
-| Size | Gigabytes | Megabytes to a few hundred megabytes |
-| Start time | Minutes, because the OS boots | Seconds, because only the app starts |
-| Isolation | Strong: separate kernels | Weaker: shared kernel |
-| Use it when | The app needs its own OS or kernel, a different OS from the host, or strong isolation. | You run many small services, such as microservices, and want fast starts and dense packing. |
-
-Containers and VMs often work together. In AWS, your containers usually run inside VMs: EC2 instances for ECS on EC2, or isolated virtual environments that AWS manages for Fargate.
+Containers and VMs often work together. On AWS, containers usually run inside VMs: EC2 instances for ECS on EC2, or isolated virtual environments that AWS manages for Fargate.
 
 > **Remember this:** VMs each carry a whole OS. Containers share one kernel and add only a thin layer each.
 
@@ -315,38 +255,17 @@ Containers and VMs often work together. In AWS, your containers usually run insi
 
 ### 4. The container host
 
-#### What a container host needs
+A container host is the machine, physical or virtual, that runs your containers. It needs a compatible operating system and a container engine, such as Docker, installed on it.
 
-A container host is the machine that runs the containers. It can be a physical server or a VM. It needs two things:
-
-1. **A compatible operating system**, the container host OS. Linux containers need a Linux kernel. Windows containers need a Windows host.
-2. **A container engine**, such as Docker, installed on that OS.
-
-Your team should declare a standard operating system. This means your team picks one operating system for its container hosts and installs it the same way on all of them.
-
-#### Photon OS, a container host OS for VMware
-
-Photon OS is VMware's small Linux operating system. VMware describes it as delivering "just enough of a Linux operating system to efficiently run containers" ([Photon OS](https://vmware.github.io/photon/)). A company that runs VMware vSphere can create VMs with Photon OS. Those VMs then act as container hosts.
-
-On AWS, you will not use Photon OS. The AWS equivalents are in section 6.
+- **Compatible operating system:** Linux containers need a Linux kernel. Windows containers need a Windows host.
+- **One standard:** your team should pick one operating system for its container hosts and set them all up the same way.
+- **Example:** VMware's Photon OS is a small Linux built to be a container host on VMware ([Photon OS](https://vmware.github.io/photon/)). On AWS, you use the Amazon ECS-optimized AMI instead (section 6).
 
 ---
 
 ### 5. From source code to running container
 
-#### The five ingredients
-
-Five pieces take you from source code to a running container. Here they are with the Python app:
-
-| Piece | Plain meaning | In the Python app |
-|:---|:---|:---|
-| Source code | The program you wrote. | `app\app.py` |
-| Dependencies | What the code needs, including the base OS files. | Ubuntu files and Python 3, listed in the `Dockerfile` |
-| Container engine | The software that builds and runs containers. Think of it as a factory. | Docker on your laptop |
-| Image | The finished template, built once. Think of it as a mould. | An image named `python-app` |
-| Registry | The warehouse that stores images. | Docker Hub, or Amazon ECR on AWS |
-
-#### Step by step
+Getting from source code to a running container takes five pieces: the code, its dependencies, a container engine, an image, and a registry. The engine builds the image once, the registry stores it, and any host can then run it.
 
 ```mermaid
 sequenceDiagram
@@ -361,20 +280,20 @@ sequenceDiagram
     Host->>Host: docker run: start one or more containers
 ```
 
-1. **The developer writes the source code.** `app.py` lives on the developer's laptop.
-2. **The developer defines the dependencies.** The `Dockerfile` says: start from Ubuntu, install Python 3, copy the code in.
-3. **The container engine builds the image.** On the laptop, in the `Python_App` folder, the developer runs:
+1. **The developer writes the source code**, `app.py`, on their laptop.
+2. **The developer defines the dependencies** in the `Dockerfile`: start from Ubuntu, install Python 3, copy the code in.
+3. **The container engine builds the image.** In the `Python_App` folder, the developer runs:
 
    ```powershell
    # build: create an image from a Dockerfile
    # -t python-app: name (tag) the image "python-app"
    # -f Dockerfile: use this Dockerfile
-   # app: the build folder; COPY . /app copies this folder's files, so app.py lands at /app/app.py
+   # app: the build folder; COPY . /app copies its files, so app.py lands at /app/app.py
    docker build -t python-app -f Dockerfile app
    ```
 
-4. **The developer pushes the image to a registry.** Pushing uploads the image so other machines can download it. [Publishing an image in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_01_Introduction.md) shows the Docker Hub steps. Pushing to Amazon ECR is covered in a later lesson.
-5. **A container host runs containers from the image.** Any host with a container engine pulls the image and starts it. One image can start many identical containers.
+4. **The developer pushes the image to a registry** with `docker push`, so other machines can download it. [Publishing an image in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_01_Introduction.md) shows the Docker Hub steps. Pushing to Amazon ECR is in a later lesson.
+5. **A container host runs containers from the image.** One image can start many identical containers.
 
    ```powershell
    # run: start a container from the image; --rm deletes the container when it exits
@@ -387,9 +306,7 @@ sequenceDiagram
    Pranam from python app!
    ```
 
-#### Image versus container
-
-An image is like a cake mould. A container is a cake made from it. You make the mould once and bake as many cakes as you need. Changing one cake does not change the mould.
+An image is like a cake mould, and a container is a cake made from it. You make the mould once and bake as many cakes as you need.
 
 > **Remember this:** Build the image once, store it in a registry, run it as many containers as you need.
 
@@ -397,16 +314,7 @@ An image is like a cake mould. A container is a cake made from it. You make the 
 
 ### 6. How this maps to ECS and Fargate
 
-Each general piece has an AWS equivalent.
-
-#### The AWS name for each piece
-
-| General term | On AWS | AWS service |
-|:---|:---|:---|
-| Registry | Amazon ECR, a "managed container image registry service" ([Amazon ECR docs](https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html)) | ECR |
-| Container host | An EC2 instance, or AWS-managed capacity with Fargate | EC2 or Fargate |
-| Container host OS | The Amazon ECS-optimized AMI, which comes "preconfigured with the requirements" to run containers ([ECS-optimized AMI docs](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-optimized_AMI.html)) | EC2 |
-| Running the containers | Amazon ECS starts, stops, and places containers | ECS |
+On AWS, each general piece has an AWS service behind it. Amazon ECR is the registry, EC2 instances or Fargate are the container hosts, and Amazon ECS decides which containers run where.
 
 ```mermaid
 flowchart LR
@@ -425,16 +333,14 @@ flowchart LR
     HOST -->|"pulls image"| ECR
 ```
 
-#### Who manages the container host
-
 | | ECS on EC2 | ECS on Fargate |
 |:---|:---|:---|
 | Who runs the container host | You. You launch EC2 instances, patch them, and scale them. | AWS. You never see the host. |
-| Container host OS | You choose an AMI, usually the Amazon ECS-optimized AMI. | AWS chooses. Fargate supports Linux and Windows containers. |
-| Kernel sharing | Containers on one EC2 instance share its kernel. | "Each Fargate task has its own isolation boundary and does not share the underlying kernel" with another task ([Fargate docs](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html)). |
+| Container host OS | You choose an AMI, usually the Amazon ECS-optimized AMI, which comes ready with Docker and the ECS agent ([ECS-optimized AMI docs](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-optimized_AMI.html)). | AWS chooses. Fargate supports Linux and Windows containers. |
+| Kernel sharing | Containers on one EC2 instance share its kernel. | "Each Fargate task has its own isolation boundary and does not share the underlying kernel" ([Fargate docs](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html)). |
 | Use it when | You need control of the host, such as GPUs, a specific instance type, or the lowest cost at steady high load. | You want no servers to manage, or each task needs strong isolation. |
 
-A *task* is ECS's word for one or more containers running together. Later lessons cover tasks in detail.
+A *task* is ECS's word for one or more containers running together. Later lessons cover tasks.
 
 ---
 
@@ -462,7 +368,7 @@ A VM must boot a whole operating system. A container uses the host's kernel, whi
 <details>
 <summary>2. Three containers start from the same image. One container writes a log file. Can the other two see the log file?</summary>
 
-No. The file goes into that container's own writable layer. The image files underneath are shared and read-only, and each container has its own separate writable layer.
+No. The file goes into that container's own writable layer. The image files underneath are shared and read-only.
 </details>
 
 <details>
@@ -484,20 +390,16 @@ AWS manages the container host. Each Fargate task has its own isolation boundary
 #### Image size and speed
 
 - Smaller images download faster, so containers start sooner. `FROM ubuntu` is large. Slim images such as `python:3.12-slim` are much smaller.
-- On AWS, a host pulls the image from ECR each time it starts a new container on a fresh machine. Large images slow down scaling.
+- On AWS, a fresh host pulls the image from ECR before it starts a container. Large images slow down scaling.
 
 #### Data
 
 - The writable layer disappears with the container. Store anything you need to keep in a database, a volume, or Amazon S3.
 - ECS replaces failed containers with new ones, so never rely on files written inside a container.
 
-#### Security
+#### Security and cost
 
-- Containers on one host share its kernel. A kernel flaw could affect them all. On ECS on EC2, keep the host AMI patched.
-- **Warning:** The Amazon Linux 2 versions of the ECS-optimized AMI reached end of life on June 30, 2026. Use the Amazon Linux 2023 version for new EC2 container hosts.
-
-#### Cost
-
+- Containers on one host share its kernel, so a kernel flaw could affect them all. On ECS on EC2, keep the host AMI patched.
 - Containers pack many services onto one host, which uses hardware better than one VM per service.
 - Amazon ECR charges for stored image data, so delete old images you no longer need.
 
@@ -529,8 +431,7 @@ These tasks run only on your own computer with Docker Desktop. They do not use A
   docker image ls ubuntu
   ```
 
-  Most of the size comes from Ubuntu's files and Python 3, not from `app.py`.
-- [ ] **See the writable layer.** Start a container that stays running, write a file, and check it is gone in a new container:
+- [ ] **See the writable layer.** Write a file in one container, then check that a new container does not have it:
 
   ```powershell
   # -d: run in the background; --name: give it a name; sleep keeps it alive for 10 minutes

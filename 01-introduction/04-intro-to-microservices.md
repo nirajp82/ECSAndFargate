@@ -31,11 +31,11 @@
 
 ```mermaid
 flowchart LR
-    subgraph L4["This lesson"]
+    subgraph BUILD["How you build the application"]
         MONO["Monolith<br/>one big program"] -->|"split into"| MS["Microservices<br/>small programs that<br/>talk through APIs"]
     end
-    subgraph LATER["Later lessons"]
-        CT["Containers<br/>package each service"] --> ECS["Amazon ECS and Fargate<br/>run the containers on AWS"]
+    subgraph AWS["How AWS runs it"]
+        CT["Containers<br/>one package per service"] --> ECS["Amazon ECS and Fargate<br/>run the containers"]
     end
     MS -->|"each one is packaged as a"| CT
     classDef now fill:#1f6feb,stroke:#58a6ff,color:#ffffff
@@ -46,7 +46,9 @@ flowchart LR
 
 **Why it matters:** ECS and Fargate run containers, and a container works best when it holds one small program. Microservices are how you split an application into those small programs.
 
-**The two ways to build an application:**
+#### Monolith and microservices
+
+A monolith is an application built and deployed as one single program. A microservice is a small program that does one job and runs on its own; several of them talking through APIs make one application.
 
 | | Monolith | Microservices |
 |:---|:---|:---|
@@ -57,61 +59,44 @@ flowchart LR
 | Releasing a change | Rebuild and redeploy everything | Redeploy one service |
 | Languages | One for the whole app | Each service can use its own |
 
-#### Monoliths
+#### Benefits and costs
 
-A monolith puts the web pages, the business logic, the reports, and the database access into one program. Every part depends on every other part. A bug in one part can crash the whole application. To give one busy part more power, you must copy the whole application. To change one part, you must rebuild and redeploy everything.
+Microservices give you independence between the parts of an application. You pay for that independence with network calls and more programs to run.
 
-#### Microservices
-
-A microservice is a small program that does one job, such as customer records or reports. Each microservice runs on its own. The services talk to each other through an API, which is an agreed set of requests and answers, usually sent over HTTP. Because every service speaks the same API, each one can be written in a different programming language.
-
-#### The benefits of microservices
-
-| Benefit | What it means |
+| Benefits | Costs |
 |:---|:---|
-| Resilience | If one service fails, only that one feature stops. |
-| Flexible scaling | You add copies of only the busy service (*horizontal scaling*), and remove them when demand drops. |
-| Easy deployment | A new version of one service runs next to the old one, then replaces it. |
-| Technology freedom | Each team picks the language for its service, as long as it follows the API. |
-| Agility | Small teams work on separate services at once, so features ship faster. |
-| Reusable code | A service built for one job can serve other applications too. |
+| Resilience: one failed service stops only its own feature. | Network calls: slower than calls inside one program, and they can fail. |
+| Flexible scaling: add copies of only the busy service (*horizontal scaling*). | Harder debugging: one request can cross many services. |
+| Easy deployment: replace one service without touching the rest. | More to run: many programs to deploy, monitor, and secure. |
+| Technology freedom, agility, and reusable services for other apps. | Separate data: each service should own its data, not share one database. |
 
-#### The costs of microservices
+#### Deployment strategies
 
-| Cost | What it means |
-|:---|:---|
-| Network calls | Services talk over a network, so each call is slower than a call inside one program, and can fail. |
-| Harder debugging | Finding a bug can mean tracing one request across many services. |
-| More to run | You deploy, monitor, and secure many programs instead of one. |
-| Separate data | Each service should own its data. A shared database ties the services back together. |
+A deployment strategy is the plan for moving requests from the old version of a service to the new one. A load balancer, such as AWS Elastic Load Balancing (ELB), does the moving, and Amazon ECS supports all four strategies.
 
-#### Ways to release a new version of one service
+| Strategy | How requests move to the new version | Use it when |
+|:---|:---|:---|
+| Rolling update | Old copies are replaced a few at a time. | You want the simplest release. |
+| Blue/green | A full new copy (green) runs next to the old (blue), then all requests move at once. | You need a clean switch and a fast way back. |
+| Canary | A small share, such as 10%, moves first, then the rest at once. | A few real users should try the new version first. |
+| Linear | Equal shares move at fixed intervals, such as 10% every few minutes. | You want a slow, steady move. |
 
-A new version of one service runs next to the old one while requests move over. A load balancer, such as AWS Elastic Load Balancing (ELB), decides which version gets each request. Amazon ECS supports four deployment strategies.
+#### Where microservices run
 
-| Strategy | How requests move to the new version | Example | Use it when |
-|:---|:---|:---|:---|
-| Rolling update | ECS replaces old copies with new ones a few at a time. | Six copies are swapped two at a time. | You want the simplest release. |
-| Blue/green | A full new copy (green) runs next to the old one (blue). All requests then move to green at once. | Switch all traffic at 9 a.m., switch back if errors appear. | You need a clean switch and a fast way back. |
-| Canary | A small share moves first, then the rest. | 10% of requests go to version 2, then all of them once it works. | A few real users should try the new version first. |
-| Linear | Equal shares move at fixed intervals. | 10% more requests move every few minutes. | You want a slow, steady move. |
-
-#### Microservices in the cloud
-
-AWS defines microservices as small, independent services that communicate over well-defined APIs. It says they make applications easier to scale and faster to develop. On AWS, you run microservices in containers with Amazon ECS, or as functions with AWS Lambda. Google Cloud offers Google Kubernetes Engine (GKE), and Microsoft Azure offers Azure Kubernetes Service (AKS).
+A cloud provider supplies the platform that starts, stops, and scales your services. On AWS, microservices run as containers on Amazon ECS or as functions on AWS Lambda; Google Cloud has GKE and Azure has AKS.
 
 #### When to use each approach
 
 | Choice | Use it when | Example |
 |:---|:---|:---|
-| Monolith | The app and team are small, or the product's shape is still changing. | A three-person startup building its first version. |
-| Microservices | Parts must scale, change, or fail on their own, and several teams work on the app. | An online shop where search traffic is ten times the checkout traffic. |
+| Monolith | The app and team are small, or the product is still changing. | A three-person startup building its first version. |
+| Microservices | Parts must scale, change, or fail on their own, and several teams work on the app. | An online shop where search traffic is ten times checkout traffic. |
 
 #### Key takeaways
 
-- **A manager asks why the whole site went down when only reporting broke:** In a monolith, one failing part can crash everything. Microservices limit the damage to the one broken service.
-- **A teammate wants to split a tiny new app into ten services:** Start with a monolith. Split it later, when a part clearly needs to scale or change on its own.
-- **A new hire asks where microservices run on AWS:** In containers on Amazon ECS (with EC2 or Fargate), or as AWS Lambda functions.
+- **A team lead wants to split a two-week-old tool into eight services:** Keep it a monolith for now. Split a part out later, when it clearly needs to scale or change on its own.
+- **The checkout page fails whenever recommendations have a bug:** Move recommendations into its own service, and let checkout show nothing when that service fails.
+- **A manager expects the AWS bill to drop after moving to microservices:** It drops only if each service is scaled down when quiet. Many small services each have a minimum cost.
 
 ---
 
@@ -128,7 +113,7 @@ AWS defines microservices as small, independent services that communicate over w
 | CRM (Customer Relationship Management) | Software that stores and manages customer details, such as names, phone numbers, and support cases. |
 | Reporting engine | The part of an application that builds reports, such as "support cases closed this month." |
 | Instance | One running copy of a program. Three instances means three copies running at once. |
-| Horizontal scaling | Handling more work by adding more copies of a program. It is different from vertical scaling, which gives one copy a bigger machine. |
+| Horizontal scaling | Handling more work by adding more copies of a program. Vertical scaling instead gives one copy a bigger machine. |
 | Resilience | The ability to keep working when one part fails. |
 | Container | A package that holds a program and everything it needs to run. [Lesson 5](05-intro-to-containers.md) covers containers. |
 | Container orchestration | Software that starts, stops, places, and restarts containers for you across many machines. |
@@ -137,31 +122,19 @@ AWS defines microservices as small, independent services that communicate over w
 | Kubernetes | A popular open-source container orchestration system. |
 | Load balancer | A service that spreads incoming requests across the running copies of a program. On AWS, this is Elastic Load Balancing (ELB). |
 | Deployment strategy | The plan for replacing the old version of a service with the new one. |
-| Rolling update | A release that replaces old copies with new copies a few at a time. |
-| Blue/green deployment | A release that runs a full new copy (green) next to the old one (blue), then moves all requests to green at once. |
-| Canary deployment | A release that sends a small share of requests to the new version first, then all of them once it works. |
-| Linear deployment | A release that moves requests to the new version in equal steps over time. |
+| Eventual consistency | Data that can be briefly out of date in one service after another service changes it, then catches up. |
 
 ---
 
 ### 1. The monolith: one big application
 
+A monolith is an application whose parts all live in one program. You build, deploy, and run that one program on a server, so every part depends on every other part.
+
 #### The running example
 
-A company has a **customer service application**. Support agents use it all day. It has four parts:
+A company has a **customer service application** that support agents use all day. It has four parts: a **web interface**, a **CRM tool**, a **reporting engine**, and a **database**. The web interface is the pages agents see. The CRM holds customer details, the reporting engine builds reports, and the database stores all records. This lesson follows that one app, first as a monolith and then as microservices.
 
-1. A **web interface**: the pages the agents see in their browser.
-2. A **CRM tool**: looks up and updates customer details.
-3. A **reporting engine**: builds reports for managers.
-4. A **database**: stores all the customer records.
-
-This lesson follows that one application, first as a monolith and then as microservices.
-
-#### What it looks like
-
-In a monolith, all four parts live in one program. The developers build one file, the operations team deploys that one file to a server, and everything runs together.
-
-Think of a monolith like a combination washer-dryer. When the dryer part breaks, you often lose the washer too, because they share one machine.
+A monolith is like a combination washer-dryer. When the dryer breaks, you often lose the washer too, because they share one machine.
 
 ```mermaid
 flowchart TB
@@ -182,14 +155,12 @@ flowchart TB
 
 #### Why it causes problems
 
-A monolith has four main drawbacks:
-
 | Drawback | What it means in the customer service app |
 |:---|:---|
 | Tightly coupled | The CRM code calls the reporting code directly. Changing one can break the other. |
-| Scaling issues | Agents complain the CRM is slow. To speed it up, you must run a second copy of the *whole* application, including reports nobody needs more of. |
-| Deployment challenges | A developer fixes one typo in the CRM screen. The team must rebuild, retest, and redeploy the entire application. |
-| Debugging complexity | When something goes wrong, the error could come from any of the four parts, all mixed together. |
+| Scaling issues | The CRM is slow. To speed it up, you must run a second copy of the *whole* application, including reports nobody needs more of. |
+| Deployment challenges | A developer fixes one typo in the CRM screen. The team must rebuild, retest, and redeploy everything. |
+| Debugging complexity | An error could come from any of the four parts, all mixed together. |
 
 > **Remember this:** In a monolith, everything lives together, so everything breaks, scales, and ships together.
 
@@ -197,11 +168,9 @@ A monolith has four main drawbacks:
 
 ### 2. Microservices: small services that talk through APIs
 
-#### What changes
+A microservice is a small, separate program that does one job, such as customer records. The services of one application run on their own and talk to each other only through an API.
 
-With microservices, you split the application into separate programs. Each program does one specialised job. Each one runs on its own, and they talk to each other through an API.
-
-Think of a restaurant kitchen. One cook does grills, another does salads, another does desserts. They pass orders using the same ticket format. If the dessert cook is off sick, you can still order a steak.
+Think of a restaurant kitchen. One cook does grills, another salads, another desserts, and they pass orders on the same ticket format. If the dessert cook is off sick, you can still order a steak.
 
 ```mermaid
 flowchart LR
@@ -214,17 +183,17 @@ flowchart LR
     class WEB,CRM,REP svc
 ```
 
-The diagram gives each service its own data. Section 4 explains why AWS recommends separate data.
+Each service keeps its own data. Section 4 explains why.
 
 #### What an API call looks like
 
-The API is the common language that all the microservices speak. Here is a concrete example. The web interface needs customer 42's details, so it sends this HTTP request to the CRM service:
+The web interface needs customer 42's details, so it sends this HTTP request to the CRM service:
 
 ```text
 GET http://crm-service/customers/42
 ```
 
-The CRM service answers with data in JSON, a common text format for data:
+The CRM service answers in JSON, a common text format for data:
 
 ```json
 {
@@ -235,16 +204,7 @@ The CRM service answers with data in JSON, a common text format for data:
 }
 ```
 
-The web interface does not know or care how the CRM service found that answer. It only relies on the agreed request and answer shape. That agreement is the API.
-
-#### Why the language does not matter
-
-Because the services only exchange HTTP requests and JSON, each one can be written in any language. For example:
-
-- The CRM service could be a .NET web API, like the `MyWebApi` sample app from my Docker course.
-- The reporting service could be written in Python, like the `Python_App` sample app.
-
-This works as long as both follow the API.
+The web interface does not know how the CRM service found that answer. It relies only on the agreed request and answer shape, and that agreement is the API. Because the services exchange only HTTP and JSON, each can use its own language. The CRM could be a .NET web API like my `MyWebApi` sample app, and the reporting service could be Python like my `Python_App`.
 
 > **Remember this:** A microservice does one job and talks to the others only through its API.
 
@@ -252,20 +212,16 @@ This works as long as both follow the API.
 
 ### 3. The benefits of microservices
 
-Microservices bring six main benefits. AWS lists them on its [microservices page](https://aws.amazon.com/microservices/).
+The benefits of microservices all come from one fact: each service runs, scales, and ships on its own. AWS lists them on its [microservices page](https://aws.amazon.com/microservices/).
 
-| Benefit | Plain meaning | Who gains |
+| Benefit | Plain meaning | In the customer service app |
 |:---|:---|:---|
-| Resilience | One broken service does not crash the others. | The users |
-| Flexible scaling | You add copies of only the busy service. | The operations team and the budget |
-| Easy deployment | You replace one service without touching the rest. | The developers |
-| Technology freedom | Each service can use its own language. | The developers |
-| Agility | Small teams work and release in parallel. | The business |
-| Reusable code | A service built for one job can serve other applications too. | The whole company |
-
-#### Benefit 1: resilience
-
-Suppose the reporting service crashes. In the monolith, this might take down the whole application. With microservices, only reports stop. Agents can still open the web interface, look up customers in the CRM, and save changes to the database.
+| Resilience | One broken service does not crash the others. | Reports crash, but agents can still look up and update customers. |
+| Flexible scaling | You add copies of only the busy service (*horizontal scaling*), and remove them later. | Three CRM copies on Monday mornings; extra reporting copies at month end. |
+| Easy deployment | You replace one service without touching the rest. | CRM version 2 ships with no change to the web interface or reports. |
+| Technology freedom | Each service can use its own language. | The CRM in .NET, the reports in Python. |
+| Agility | Small teams build and release in parallel. | The CRM team releases without waiting for the reports team. |
+| Reusable code | A service built for one job can serve other apps too. | The sales app reuses the CRM service. |
 
 ```mermaid
 flowchart LR
@@ -279,79 +235,39 @@ flowchart LR
     class REP bad
 ```
 
-This only works if the web interface is written to cope with a failed call. For example, it shows "Reports are unavailable right now" instead of an error page.
+Resilience works only if the web interface copes with a failed call. For example, it shows "Reports are unavailable right now" instead of an error page. Amazon ECS handles the scaling for you: you set how many copies of each service should run.
 
-#### Benefit 2: flexible scaling
+#### Releasing a new version: deployment strategies
 
-Suppose agents complain that the CRM is slow on Monday mornings. You run three copies of the CRM service and spread the requests across them. This is *horizontal scaling*. The reporting service stays at one copy because it is not busy.
-
-Later in the month, managers run heavy end-of-month reports. Now you add copies of the reporting service and remove the extra CRM copies. You only pay for the computing power each service needs at that moment.
-
-Amazon ECS does this kind of scaling for you. You set how many copies of each service should run.
-
-#### Benefit 3: easy deployment
-
-A developer builds version 2 of the CRM service. The steps are:
-
-1. The developer starts CRM version 2 next to CRM version 1. Both follow the same API.
-2. The web interface sends some requests to version 2. The team checks that version 2 works.
-3. The team sends all requests to version 2.
-4. The team stops CRM version 1.
-
-Only the CRM code changed. The web interface, the reporting service, and the database needed no new code, no new tests, and no redeploy.
-
-#### What this kind of release is called
-
-The steps above have a name. Sending a small share of requests to the new version first, then all of them, is a *canary deployment*. Coal miners once carried a canary underground. If the bird got sick, the miners knew the air was bad before it hurt them. Version 2 plays the canary: if it has a bug, only a few users see it.
-
-In practice, the web interface does not choose which version gets each request. A *load balancer* does the split. A load balancer is a service that spreads incoming requests across the running copies of a program. On AWS, this is Elastic Load Balancing (ELB).
-
-There are four common ways to replace version 1 with version 2. Amazon ECS supports all four, and calls them *deployment strategies* (`ROLLING`, `BLUE_GREEN`, `CANARY`, and `LINEAR`). Later lessons show how to set them.
+A deployment strategy is the plan for moving requests from version 1 of one service to version 2. A load balancer (on AWS, Elastic Load Balancing) sends each request to one version, and ECS calls the four strategies `ROLLING`, `BLUE_GREEN`, `CANARY`, and `LINEAR`. A later lesson shows how to set them.
 
 | Strategy | What happens with the CRM service | Use it when |
 |:---|:---|:---|
-| Rolling update | ECS replaces the version 1 copies with version 2 copies a few at a time. For a short while, both versions answer requests. | You want the simplest release, and both versions can safely run side by side for a few minutes. |
-| Blue/green | Version 2 (green) starts as a full copy next to version 1 (blue). After checks, all requests move to green at once. Blue stays ready, so you can switch back quickly. | You need a clean switch and a fast way back, and can pay for two full copies for a short time. |
-| Canary | A small share of requests, such as 10%, goes to version 2 first. If version 2 works, all remaining requests move to it at once. | You want a few real users to try version 2 first, so a bug reaches as few people as possible. |
-| Linear | Requests move to version 2 in equal steps over time, such as 10% more every few minutes. | You want a slow, steady move, with time to watch for problems at each step. |
+| Rolling update | ECS replaces version 1 copies with version 2 copies a few at a time. Both versions answer requests for a short while. | You want the simplest release, and both versions can safely run side by side for a few minutes. |
+| Blue/green | Version 2 (green) starts as a full copy next to version 1 (blue). After checks, all requests move to green at once. Blue stays ready for a quick switch back. | You need a clean switch and a fast way back, and can pay for two full copies for a short time. |
+| Canary | A small share, such as 10%, goes to version 2 first. If it works, all remaining requests move at once. | You want a few real users to try version 2, so a bug reaches as few people as possible. |
+| Linear | Requests move in equal steps over time, such as 10% more every few minutes. | You want a slow, steady move, with time to watch each step. |
 
-AWS describes blue/green as "running two identical production environments called blue and green" ([ECS blue/green deployments](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-blue-green.html)). A canary deployment "first route[s] a small percentage of traffic to the new revision for initial testing." It then shifts "all remaining traffic at once" ([ECS canary deployments](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/canary-deployment.html)).
+The canary name comes from coal miners, who carried a canary to warn them of bad air. Version 2 plays the canary: if it has a bug, only a few users see it.
 
 > **Remember this:** Rolling swaps copies a few at a time. Blue/green switches everything at once. Canary tests on a few users first. Linear moves in equal steps.
-
-#### Benefits 4 and 5: technology freedom and agility
-
-Three or four developers can each pick the language that suits them. Each developer, or each small team, owns one service. They can build, test, and release that service without waiting for the others. This is why companies with many teams like microservices.
-
-> **Remember this:** Microservices let you fix, scale, and update one part without touching the rest.
 
 ---
 
 ### 4. The costs of microservices
 
-Microservices also have a price. AWS itself says that "monolithic architecture or alternative approaches may be more appropriate in some cases" ([Implementing Microservices on AWS](https://docs.aws.amazon.com/whitepapers/latest/microservices-on-aws/microservices-on-aws.html)).
-
-#### What gets harder
+The costs of microservices are the extra work that comes from running many programs instead of one. AWS itself says a monolith "may be more appropriate in some cases" ([Implementing Microservices on AWS](https://docs.aws.amazon.com/whitepapers/latest/microservices-on-aws/microservices-on-aws.html)).
 
 | Cost | Example in the customer service app |
 |:---|:---|
 | Network calls | The web interface now calls the CRM over the network. Each call takes longer and can time out. |
-| Harder debugging | One slow page might involve the web interface, the CRM, and the reporting service. You must trace the request across all three. |
+| Harder debugging | One slow page might involve three services. You must trace the request across all of them. |
 | More to run | You deploy, monitor, and secure three programs instead of one. |
-| Data split across services | A task that updates the CRM and the reports must handle the case where one update works and the other fails. |
+| Data split across services | A task that updates the CRM and the reports must handle one update working and the other failing. |
 
 #### Why each service should own its data
 
-Sharing one database between services ties them back together. For example, the reporting team renames a column in the shared table. The CRM service breaks, even though nobody touched its code.
-
-AWS's whitepaper says "each component of a microservices-based application maintains its own data" ([Implementing Microservices on AWS: Distributed data management](https://docs.aws.amazon.com/whitepapers/latest/microservices-on-aws/distributed-data-management.html)). Other services ask for that data through the API. The trade-off is that data can be briefly out of date between services. AWS calls this *eventual consistency* and says it is often more practical than instant updates everywhere.
-
-#### Monolith or microservices: when to use each
-
-| Approach | Strengths | Use it when |
-|:---|:---|:---|
-| Monolith | Simple to build, test, deploy, and debug. One program to run. | The application is small, one team owns it, or the product is new and still changing. |
-| Microservices | Failures stay contained. Parts scale and ship independently. Teams work in parallel. | Different parts have very different load, several teams work on the application, or parts must be released often and independently. |
+A shared database ties the services back together. For example, the reporting team renames a column in a shared table, and the CRM service breaks even though nobody touched its code. AWS says "each component of a microservices-based application maintains its own data" ([Distributed data management](https://docs.aws.amazon.com/whitepapers/latest/microservices-on-aws/distributed-data-management.html)). Other services ask for that data through the API. The trade-off is *eventual consistency*: data can be briefly out of date between services.
 
 > **Remember this:** Microservices trade one big problem (a tangled program) for many small ones (a network of programs). Make that trade only when you need it.
 
@@ -359,41 +275,21 @@ AWS's whitepaper says "each component of a microservices-based application maint
 
 ### 5. Microservices in the cloud
 
-#### Why the cloud helps
+Running microservices in the cloud means the cloud provider supplies the platform that starts, stops, and scales your services. Without the cloud, your team would have to build that platform in its own data centre.
 
-Many companies move to microservices at the same time as they move to the cloud. If you build microservices in your own data centre, you must also build the platform that starts, stops, and scales them. Cloud providers already offer that platform. That means less platform work for your team.
+AWS defines microservices as small, independent services that communicate over well-defined APIs. It says they make applications easier to scale and faster to develop ([AWS: What are microservices?](https://aws.amazon.com/microservices/)).
 
-#### How AWS defines microservices
-
-AWS describes microservices as an architectural approach to building software. In AWS's words, "an application is built as independent components that run each application process as a service." AWS adds that "each service performs a single function" ([AWS: What are microservices?](https://aws.amazon.com/microservices/)). In short, microservices are:
-
-- An architectural approach to software development.
-- Software made of small, independent services.
-- Services that communicate over well-defined APIs.
-- Applications that are easier to scale and faster to develop.
-
-#### Where microservices run on AWS
-
-| AWS service | What runs | Use it when |
+| Where it runs | What runs | Use it when |
 |:---|:---|:---|
-| Amazon ECS (with EC2 or Fargate) | Each microservice runs as one or more containers. ECS starts, stops, and restarts them for you. | The service runs all the time, such as a web API, or needs full control of its runtime. |
-| AWS Lambda | Each microservice runs as a function that starts when a request or event arrives. | The service runs in short bursts, such as resizing an uploaded image, and you want no servers at all. |
+| Amazon ECS (with EC2 or Fargate) | Each microservice runs as one or more containers. ECS starts, stops, and restarts them. | The service runs all the time, such as a web API, or needs full control of its runtime. |
+| AWS Lambda | Each microservice runs as a function that starts when a request or event arrives. | The service runs in short bursts, such as resizing an uploaded image, and you want no servers. |
+| Amazon EKS, Google Kubernetes Engine (GKE), or Azure Kubernetes Service (AKS) | Containers managed by Kubernetes, on AWS, Google Cloud, or Azure. | Your team already uses Kubernetes, or must run on more than one cloud. |
 
-The difference between ECS on EC2 and ECS on Fargate is covered in a later lesson.
-
-#### Other clouds
-
-| Cloud | Main container service | Notes |
-|:---|:---|:---|
-| AWS | Amazon ECS, and Amazon EKS for Kubernetes | ECS is AWS's own orchestrator. EKS runs Kubernetes. |
-| Google Cloud | Google Kubernetes Engine (GKE) | Kubernetes is open source. It grew out of Borg, Google's internal cluster manager ([Kubernetes blog](https://kubernetes.io/blog/2015/04/borg-predecessor-to-kubernetes/)). |
-| Microsoft Azure | Azure Kubernetes Service (AKS), Azure Container Apps | Both run containers for you. |
-
-All three package microservices as containers, usually built with Docker. [My Docker overview notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_01_DockerOverview.md) cover what Docker is.
+A later lesson compares ECS on EC2 with ECS on Fargate. All these platforms package microservices as containers, usually built with Docker ([my Docker overview notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_01_DockerOverview.md)).
 
 #### A real microservices app you already know
 
-The example voting app from my Docker Compose notes is a small microservices application. Five services work together, in three different languages:
+The example voting app from my Docker Compose notes is a small microservices application. Five services work together, in three languages:
 
 ![The example voting app: a Python vote service, a .NET worker, a Node.js result service, Redis, and a Postgres database](../images/04-voting-app-architecture.png)
 
@@ -405,7 +301,7 @@ The example voting app from my Docker Compose notes is a small microservices app
 | `db` | PostgreSQL | Stores the vote totals. |
 | `result` | Node.js | Shows the live results page. |
 
-[The voting app in my Docker Compose notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/05_DockerCompose/01_Introduction.md) shows how Docker Compose runs all five on one machine. On AWS, ECS does the same job.
+[The voting app in my Docker Compose notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/05_DockerCompose/01_Introduction.md) runs all five on one machine with Docker Compose. On AWS, ECS does the same job across many machines.
 
 ---
 
@@ -414,8 +310,8 @@ The example voting app from my Docker Compose notes is a small microservices app
 | Wrong idea | What really happens |
 |:---|:---|
 | "Microservices means the code is tiny." | "Micro" means each service has one focused job. The service can still have thousands of lines of code. |
-| "If one microservice fails, nothing breaks at all." | Only that feature stops, and only if the other services handle the failed call well. Poor error handling can still spread the failure. |
-| "Blue/green and canary deployments are the same thing." | Both run the new version next to the old one. Blue/green moves all requests at once. Canary moves a small share first, then the rest. |
+| "If one microservice fails, nothing breaks at all." | Only that feature stops, and only if the other services handle the failed call well. |
+| "Blue/green and canary deployments are the same thing." | Both run the new version next to the old one. Blue/green moves all requests at once. Canary moves a small share first. |
 | "Microservices are always better than a monolith." | They add network calls, harder debugging, and more to run. A small app is often better as a monolith. |
 | "Microservices can all share one database." | That ties them back together. Each service should own its data and share it through its API. |
 | "Horizontal scaling means a bigger server." | That is vertical scaling. Horizontal scaling adds more copies of the program. |
@@ -427,13 +323,13 @@ The example voting app from my Docker Compose notes is a small microservices app
 <details>
 <summary>1. The reporting service in a microservices app crashes. What can support agents still do?</summary>
 
-They can still use the web interface, look up and update customers in the CRM, and save records. Only reporting is unavailable until the service is fixed.
+They can still use the web interface, look up and update customers in the CRM, and save records. Only reporting is unavailable.
 </details>
 
 <details>
 <summary>2. The CRM part of an application is slow, but reporting is fine. How does microservices scaling differ from monolith scaling here?</summary>
 
-With microservices, you add more copies of only the CRM service. With a monolith, you must add copies of the whole application, including the reporting code that did not need it.
+With microservices, you add copies of only the CRM service. With a monolith, you must copy the whole application, including the reporting code.
 </details>
 
 <details>
@@ -445,12 +341,7 @@ It is a canary deployment. Blue/green runs a full copy of version 2 and moves al
 <details>
 <summary>4. Name two costs of microservices that a monolith does not have.</summary>
 
-Any two of these:
-
-- Calls between services go over the network, so they are slower and can fail.
-- Debugging means tracing one request across several services.
-- There are more programs to deploy, monitor, and secure.
-- Data is split across services.
+Any two of these. Calls between services go over the network and can fail. Debugging means tracing a request across services. There are more programs to deploy, monitor, and secure. Data is split across services.
 </details>
 
 ---
@@ -459,13 +350,13 @@ Any two of these:
 
 #### Cost
 
-- On AWS, each running service costs money. Ten small services can cost more than one monolith, because each needs its own minimum CPU and memory.
-- Flexible scaling saves money only if you actually scale down when demand drops. ECS can do this automatically, which later lessons cover.
+- Each running service costs money. Ten small services can cost more than one monolith, because each needs its own minimum CPU and memory.
+- Flexible scaling saves money only if you actually scale down when demand drops. ECS can do this automatically, as a later lesson shows.
 
 #### Design
 
 - Split by business job, such as "customers" or "billing," not by technical layer, such as "all database code."
-- Keep each API stable. If you must change it, add a new version instead of breaking the old one, because other services depend on it.
+- Keep each API stable. To change it, add a new version instead of breaking the old one, because other services depend on it.
 - Make every service cope with a failed call to another service, for example with a timeout and a friendly message.
 
 #### Real-world pitfalls
@@ -499,7 +390,7 @@ These tasks run only on your own computer with Docker Desktop. They do not use A
   docker compose -f docker-compose.images.yml stop worker
   ```
 
-  The voting page still works, but the results page stops updating. Start the worker again with `docker compose -f docker-compose.images.yml start worker` and watch the results catch up.
+  The voting page still works, but the results stop updating. Start the worker again with `docker compose -f docker-compose.images.yml start worker` and watch the results catch up.
 - [ ] **See horizontal scaling.** Run three copies of the worker:
 
   ```powershell
@@ -536,10 +427,10 @@ Yes. They only need to follow the same API, so one can be written in .NET and an
 Only the feature that the crashed service provides stops working. The other services keep running, as long as they handle the failed call sensibly.
 
 **Q6. What does "horizontal scaling" mean?**
-Horizontal scaling means handling more work by running more copies of a program. It differs from vertical scaling, which moves one copy to a bigger machine.
+Horizontal scaling means handling more work by running more copies of a program. Vertical scaling instead moves one copy to a bigger machine.
 
 **Q7. What is a "canary deployment"?**
-A canary deployment starts the new version of a service next to the old one. It sends the new version a small share of requests, such as 10%. If the new version works, all remaining requests move to it and the old version is stopped. In a microservices app, only the changed service goes through this.
+A canary deployment sends a small share of requests, such as 10%, to the new version of a service first. If the new version works, all remaining requests move to it and the old version is stopped.
 
 **Q8. What are the downsides of microservices?**
 Calls between services go over the network, so they are slower and can fail. Debugging is harder, and you have more programs to deploy, monitor, and secure.

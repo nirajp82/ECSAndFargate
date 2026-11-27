@@ -31,69 +31,74 @@
 
 ```mermaid
 flowchart LR
-    subgraph BEFORE["Earlier lessons"]
-        CT["Containers<br/>one package per microservice"]
+    subgraph REG["Amazon ECR"]
+        IMG["Container images"]
     end
-    subgraph NOW["This lesson"]
-        ECS["Amazon ECS on EC2<br/>places, restarts, and scales<br/>containers on your EC2 instances"]
+    subgraph ECSBOX["Amazon ECS"]
+        ECS["Orchestrator<br/>places, restarts, and scales containers"]
     end
-    subgraph NEXT["Next lesson"]
-        FG["Fargate<br/>the same, without EC2 instances"]
+    subgraph VPC["Your VPC"]
+        ASG["Auto Scaling group<br/>of EC2 container instances"]
     end
-    CT --> ECS --> FG
-    classDef past fill:#3d444d,stroke:#8b949e,color:#ffffff
-    classDef now fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    class CT,FG past
-    class ECS now
+    ECS -->|"starts containers on"| ASG
+    ASG -->|"pulls images from"| IMG
+    classDef aws fill:#1f6feb,stroke:#58a6ff,color:#ffffff
+    classDef host fill:#3d444d,stroke:#8b949e,color:#ffffff
+    class IMG,ECS aws
+    class ASG host
 ```
 
 **Why it matters:** With many containers on many servers, something must decide where each container runs and restart it when a server fails. ECS does that job.
 
 #### Container orchestration
 
-Running many containers on many servers raises the same questions all day. Which server should a new container run on? What happens to its containers when a server fails? Software that answers these questions for you is a *container orchestrator*. Amazon Elastic Container Service (ECS) is AWS's own orchestrator. It watches the servers and the containers, places each container on a suitable server, and replaces containers that fail.
+A container orchestrator is software that decides which server runs each container, keeps the right number running, and replaces any that fail. Amazon Elastic Container Service (ECS) is AWS's own orchestrator.
 
 #### The pieces of ECS on EC2
+
+ECS on EC2 runs your containers on EC2 instances in your own account. These pieces work together:
 
 | Piece | Service | What it does |
 |:---|:---|:---|
 | Container image | (built by you) | Holds the application code, runtime, libraries, and configuration files. |
-| Image registry | Amazon ECR (Elastic Container Registry) | Stores the images. Each server pulls an image from ECR before starting a container. |
-| Cluster | Amazon ECS | A named, logical group of capacity for running containers, in one AWS region. |
-| Container instance | Amazon EC2 | An EC2 instance registered to the cluster. It runs an operating system, a container runtime such as Docker, and the ECS container agent. |
-| ECS container agent | Amazon ECS (runs on each instance) | Connects the instance to ECS, and starts or stops containers when ECS says so. |
-| Capacity provider | Amazon ECS | Tells ECS where the capacity comes from. With EC2, it points at an Auto Scaling group of EC2 instances. |
+| Image registry | Amazon ECR | Stores the images. Each server pulls an image before starting a container. |
+| Cluster | Amazon ECS | A named, logical group of capacity in one AWS region. |
+| Container instance | Amazon EC2 | An EC2 instance registered to the cluster, running an OS, Docker, and the ECS agent. |
+| ECS container agent | Amazon ECS (on each instance) | Connects the instance to ECS, and starts or stops containers when ECS says so. |
+| Capacity provider | Amazon ECS | Tells ECS where capacity comes from. With EC2, it points at an Auto Scaling group. |
 
 #### Who does what with EC2
 
-The work splits into two layers. ECS runs the containers (*orchestration*). You look after the EC2 servers the containers run on (the *host layer*).
+With EC2, the work splits in two. ECS runs the containers (*orchestration*), and you look after the EC2 servers (the *host layer*).
 
 | ECS does: orchestration | You do: the host layer |
 |:---|:---|
-| Keep the number of containers you asked for running | Choose the instance type, and add or remove instances (or turn on managed scaling so ECS does it) |
+| Keep the number of containers you asked for running | Choose the instance type, and add or remove instances (or let managed scaling do it) |
 | Choose the instance for each container (*placement*) | Patch the operating system |
-| Start and stop containers | Update the AMI (the machine image the instances start from) |
-| Replace failed containers | Keep Docker, the ECS agent, and the instance network settings working on each instance |
+| Start, stop, and replace failed containers | Update the AMI and keep Docker and the ECS agent working |
 
-Use the Amazon Linux 2023 ECS-optimized AMI, which comes with the ECS agent and a container runtime installed.
+Use the Amazon Linux 2023 ECS-optimized AMI, which comes with the agent and Docker installed.
 
 #### Scaling the EC2 instances
 
-1. An Auto Scaling group (an EC2 feature) adds instances when more are needed and removes them when they are not.
-2. When you create a cluster with EC2 instances in the console, ECS creates the Auto Scaling group and its launch template for you.
-3. With *managed scaling* turned on, ECS decides when the group grows or shrinks. You set only a *target capacity*, a percentage from 1 to 100. The default is 100.
-4. ECS publishes a CloudWatch metric named `CapacityProviderReservation`, which equals the instances needed divided by the instances running, times 100.
-5. *Managed termination protection* stops scale-in from removing an instance that still runs containers. It works only when managed scaling is on.
-6. You can also bring your own Auto Scaling group with custom scaling rules. You must then install and configure the ECS agent yourself.
+An Auto Scaling group is an EC2 feature that adds instances when more are needed and removes them when they are not.
 
-#### Integration with other AWS services
+1. When you create a cluster with EC2 instances in the console, ECS creates the Auto Scaling group and its launch template for you.
+2. With *managed scaling* on, ECS decides when the group grows or shrinks. You set a *target capacity* from 1 to 100 percent; the default is 100.
+3. ECS publishes the CloudWatch metric `CapacityProviderReservation`: instances needed divided by instances running, times 100.
+4. *Managed termination protection* stops scale-in from removing an instance that still runs containers. It works only when managed scaling is on.
+5. You can bring your own Auto Scaling group with custom rules, but you then install and configure the ECS agent yourself.
+
+#### Other AWS services
+
+ECS connects containers to the rest of AWS with little extra work.
 
 | Service | What it does for ECS |
 |:---|:---|
-| Elastic Load Balancing (ELB) | An Application Load Balancer spreads incoming requests across the copies of a service. |
-| IAM | A task IAM role gives containers permission to call other AWS services, such as reading from Amazon S3. |
-| CloudWatch Logs | Collects the output of every container in one place. |
-| AWS Systems Manager | Helps you patch and manage the EC2 instances. |
+| Elastic Load Balancing (ELB) | An Application Load Balancer spreads requests across the copies. |
+| IAM | A task IAM role gives containers permission to call AWS services. |
+| CloudWatch Logs | Collects every container's output in one place. |
+| AWS Systems Manager | Patches and manages the EC2 instances. |
 
 #### When to use each capacity option
 
@@ -102,14 +107,14 @@ Use the Amazon Linux 2023 ECS-optimized AMI, which comes with the ECS agent and 
 | EC2 instances | You need control of the servers. | GPU instances, a specific instance type, or software on the host. |
 | ECS Managed Instances | You want EC2 instance types, but want AWS to provision, patch, and scale them. | GPU instances without the patching work. |
 | Fargate | You do not want to think about servers at all. | Any web API or batch job with no special hardware. |
-| ECS-created Auto Scaling group | Almost always, when you use EC2. ECS scales the instances to match the containers. | A normal web service. |
+| ECS-created Auto Scaling group | Almost always, when you use EC2. | A normal web service. |
 | Your own Auto Scaling group | You need custom scaling rules. | Scaling on a business metric, such as queue length. |
 
 #### Key takeaways
 
-- **A manager asks whether ECS on EC2 means no server work:** No. ECS manages the containers, but your team still patches, updates, and sizes the EC2 instances.
-- **The cluster runs out of room during a traffic spike:** Turn on managed scaling for the Auto Scaling group capacity provider. ECS then adds instances when containers cannot be placed.
-- **A teammate wants to build a custom Auto Scaling group "for control":** Start with the ECS-created group and managed scaling. Build your own only for a scaling rule ECS cannot express.
+- **A manager says the team no longer looks after servers because it uses ECS:** That is true only with Fargate or ECS Managed Instances. With plain EC2, the team still patches, updates, and sizes the instances.
+- **New copies stay "pending" during a sale because the cluster is full:** Turn on managed scaling. Lower the target capacity, for example to 80%, to keep spare room.
+- **A teammate wants to hand-build the Auto Scaling group "for control":** Start with the ECS-created group and managed scaling. Build your own only for a rule ECS cannot express.
 
 ---
 
@@ -121,7 +126,7 @@ Use the Amazon Linux 2023 ECS-optimized AMI, which comes with the ECS agent and 
 | Amazon ECS (Elastic Container Service) | AWS's container orchestration service. |
 | Amazon ECR (Elastic Container Registry) | AWS's registry, the store where your container images live. |
 | Amazon EC2 instance | A virtual server that you rent in AWS. |
-| Instance type | The size of an EC2 instance: how many CPUs and how much memory. For example, `t3.medium` has 2 CPUs and 4 GiB of memory. |
+| Instance type | The size of an EC2 instance. For example, `t3.medium` has 2 CPUs and 4 GiB of memory. |
 | AMI (Amazon Machine Image) | The saved disk image an EC2 instance starts from, including its operating system. |
 | ECS-optimized AMI | An AMI from AWS with the ECS container agent and a container runtime already installed. |
 | ECS cluster | A named, logical group of capacity in one AWS region where ECS runs your containers. |
@@ -142,13 +147,11 @@ Use the Amazon Linux 2023 ECS-optimized AMI, which comes with the ECS agent and 
 
 ### 1. Why containers need an orchestrator
 
+A container orchestrator is the manager that runs containers across many servers for you. It picks a server for each container, keeps the right number running, and replaces any that fail.
+
 #### The running example
 
-You run the MyWebApi .NET web API from your Docker practice as a real service. Its image, `my-web-api`, is stored in Amazon ECR. You want six copies running at all times. You have an ECS cluster called `demo-cluster` with three `t3.medium` EC2 instances in the `us-east-1` region.
-
-#### The problem
-
-With one laptop and Docker, you start containers yourself. With six copies on three servers, questions pile up:
+You run the MyWebApi .NET web API from your Docker practice as a real service. Its image, `my-web-api`, is in Amazon ECR, and you want six copies running at all times. Your ECS cluster `demo-cluster` has three `t3.medium` EC2 instances in the `us-east-1` region (AWS's data centres in North Virginia).
 
 | Question | Without an orchestrator | With ECS |
 |:---|:---|:---|
@@ -157,7 +160,7 @@ With one laptop and Docker, you start containers yourself. With six copies on th
 | Traffic doubles. | You add servers and start containers by hand. | ECS adds copies, and the Auto Scaling group adds servers. |
 | You release version 2. | You stop and start each copy yourself. | ECS replaces the copies in the order you choose. |
 
-An orchestrator works like a restaurant's head waiter. Guests (containers) arrive, and the head waiter seats each group at a table (server) with room. If a table breaks, the head waiter moves the guests.
+An orchestrator works like a restaurant's head waiter. Guests (containers) arrive, and the head waiter seats each group at a table (server) with room.
 
 #### From Docker Compose to ECS
 
@@ -175,14 +178,14 @@ An orchestrator works like a restaurant's head waiter. Guests (containers) arriv
 
 ### 2. The pieces of ECS on EC2
 
-#### Where each piece lives
+ECS on EC2 means ECS places your containers on EC2 instances that you own, grouped into a cluster. ECS itself runs in AWS's systems, and an agent on each instance carries out its instructions.
 
 ```mermaid
 flowchart LR
     subgraph ACCOUNT["Your AWS account, region us-east-1"]
         ECR["Amazon ECR<br/>image my-web-api"]
         CP["Amazon ECS<br/>(AWS runs this part)"]
-        subgraph VPC["Your VPC"]
+        subgraph VPC["Your VPC (your private network in AWS)"]
             subgraph ASG["Auto Scaling group (EC2)"]
                 A["Container instance A<br/>OS + Docker + ECS agent<br/>2 copies"]
                 B["Container instance B<br/>OS + Docker + ECS agent<br/>2 copies"]
@@ -202,20 +205,7 @@ flowchart LR
     class A,B,C host
 ```
 
-- **ECS itself** is run by AWS in the region. You never log in to it. It is the "brain".
-- **The `demo-cluster` cluster** is the name that groups the capacity together.
-- **Each container instance** is an EC2 instance in your VPC (your private network in AWS).
-- **Amazon ECR** holds the image. Each instance downloads the image before it starts a copy.
-
-#### What runs on each container instance
-
-Each EC2 instance in the cluster needs three things:
-
-1. **An operating system**, such as Amazon Linux 2023.
-2. **A container runtime**, such as Docker, which actually runs the containers.
-3. **The ECS container agent.** The agent registers the instance with the cluster. It then reports the instance's free CPU and memory, and starts or stops containers when ECS asks.
-
-The Amazon ECS-optimized AMI has all three ready. AWS describes it as "preconfigured with the requirements and recommendations to run your container workloads" ([ECS-optimized AMIs](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-optimized_AMI.html)).
+Each EC2 instance in the cluster needs three things. They are an operating system (such as Amazon Linux 2023), a container runtime (such as Docker), and the ECS container agent. The agent registers the instance with the cluster, reports its free CPU and memory, and starts or stops containers when ECS asks. The [Amazon ECS-optimized AMI](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-optimized_AMI.html) has all three ready.
 
 #### What happens when you ask for six copies
 
@@ -238,33 +228,23 @@ sequenceDiagram
 
 ### 3. Who does what
 
-#### Shared responsibility with EC2
+With ECS on EC2, ECS manages the containers and your team manages the servers. ECS decides which instance runs each container and replaces failed ones; you choose, patch, update, and scale the instances.
 
-| Job | Who does it |
-|:---|:---|
-| Choose the instance type and number of instances | You |
-| Patch the operating system | You (AWS Systems Manager can help) |
-| Update to a newer AMI | You |
-| Watch instance health | You, with ECS help: ECS moves containers off unhealthy instances |
-| Scale the number of instances | You, or ECS with managed scaling |
-| Decide which instance runs each container | ECS |
-| Replace failed containers | ECS |
-
-**Warning:** The Amazon Linux 2 version of the ECS-optimized AMI reached end of life on June 30, 2026. It no longer gets security fixes. Use the Amazon Linux 2023 version for every new cluster.
+**Warning:** The Amazon Linux 2 ECS-optimized AMI reached end of life on June 30, 2026. It no longer gets security fixes. Use the Amazon Linux 2023 version for every new cluster.
 
 #### The three capacity options
 
-ECS can get its servers in three ways. A cluster can use more than one.
+A capacity option is where ECS gets the servers for your containers. ECS offers three, and one cluster can use more than one.
 
 | | EC2 instances | ECS Managed Instances | Fargate |
 |:---|:---|:---|:---|
 | Who runs the servers | You | AWS, using EC2 instances | AWS, and you never see servers |
 | Who patches the OS | You | AWS, in maintenance windows you set | AWS |
-| Instance type choice | Any | Full range of EC2 types | None: you set CPU and memory per task |
+| Instance type choice | Any | Full range of EC2 types ([ECS Managed Instances](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ManagedInstances.html)) | None: you set CPU and memory per task |
 | Custom AMI or SSH access | Yes | No | No |
 | Use it when | You need full control: GPUs, host software, custom AMIs. | You want EC2 instance types without the patching work. | You want no server work at all. |
 
-ECS Managed Instances runs containers "on the full range of Amazon EC2 instance types while offloading infrastructure management to AWS" ([ECS Managed Instances](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ManagedInstances.html)). This lesson focuses on plain EC2 instances. Fargate is the next lesson.
+This lesson focuses on plain EC2 instances. Fargate is the next lesson.
 
 > **Remember this:** With EC2, ECS manages the containers and you manage the servers.
 
@@ -272,41 +252,35 @@ ECS Managed Instances runs containers "on the full range of Amazon EC2 instance 
 
 ### 4. Scaling the EC2 instances
 
-#### The Auto Scaling group
-
-An Auto Scaling group is an EC2 feature that keeps a group of instances at the right size. It starts new instances from a launch template, which names the AMI and instance type. It removes instances when they are no longer needed.
-
-Think of it as a staffing agency. You say how many workers you need, and the agency sends or recalls people.
+An Auto Scaling group is an EC2 feature that keeps a group of instances at the right size. It starts new instances from a launch template (which names the AMI and instance type) and removes instances that are no longer needed. Think of it as a staffing agency: you say how many workers you need, and the agency sends or recalls people.
 
 #### Option 1: let ECS create and manage the group
 
-You can create a cluster with EC2 instances in the ECS console. Then "Amazon ECS creates an Amazon EC2 launch template and Auto Scaling group on your behalf" ([Auto Scaling group capacity providers](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/asg-capacity-providers.html)). Both names start with `EC2ContainerService-` followed by the cluster name. ECS builds them with an AWS CloudFormation stack.
+You can create a cluster with EC2 instances in the ECS console. Then "Amazon ECS creates an Amazon EC2 launch template and Auto Scaling group on your behalf" ([Auto Scaling group capacity providers](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/asg-capacity-providers.html)). Both names start with `EC2ContainerService-` and the cluster name, built by an AWS CloudFormation stack.
 
 With *managed scaling* on, ECS decides when the group grows or shrinks:
 
 1. ECS counts how many instances the containers need, including copies still waiting for room.
-2. ECS publishes the metric `CapacityProviderReservation` to CloudWatch, in the `AWS/ECS/ManagedScaling` namespace. It equals the instances needed divided by the instances running, times 100.
-3. ECS compares the metric with your *target capacity*. The target is a percentage from 1 to 100, and the default is 100.
-4. If the metric is above the target, the group adds instances. If it is below, the group removes instances.
+2. ECS publishes `CapacityProviderReservation` to CloudWatch, in the `AWS/ECS/ManagedScaling` namespace. It equals instances needed divided by instances running, times 100.
+3. ECS compares the metric with your *target capacity*, a percentage from 1 to 100 (default 100).
+4. Above the target, the group adds instances. Below it, the group removes instances.
 
-For example, the six copies need 4 instances, but 3 are running. The metric is 4 / 3 × 100 ≈ 133. That is above the target of 100, so ECS adds one instance. A target of 80 instead keeps about 20% spare room, so new copies start faster.
+For example, the six copies need 4 instances, but 3 are running. The metric is 4 / 3 × 100 ≈ 133, which is above 100, so ECS adds one instance. A target of 80 keeps about 20% spare room, so new copies start faster.
 
-*Managed termination protection* stops scale-in from removing an instance that still runs containers. AWS notes that "managed scaling must also be used otherwise managed termination protection doesn't work" ([create-capacity-provider](https://docs.aws.amazon.com/cli/latest/reference/ecs/create-capacity-provider.html)).
+*Managed termination protection* stops scale-in from removing an instance that still runs containers. It works only when managed scaling is also on ([create-capacity-provider](https://docs.aws.amazon.com/cli/latest/reference/ecs/create-capacity-provider.html)).
 
 #### Option 2: bring your own group
-
-You can build the Auto Scaling group yourself and hand it to ECS. Then you choose the AMI, make sure the ECS agent is installed and points at your cluster, and write your own scaling rules.
 
 | Option | What you do | Use it when |
 |:---|:---|:---|
 | ECS-created group with managed scaling | Pick the instance type and the minimum and maximum instance count. | Almost always. ECS scales the instances to fit the containers. |
-| Your own group | Build the launch template, install the agent, write scaling rules. | You must scale on something ECS does not watch, such as a queue length. |
+| Your own group | Build the launch template, install the agent, and write scaling rules. | You must scale on something ECS does not watch, such as a queue length. |
 
 Either way, the EC2 instances are still yours to patch and update.
 
 #### The same steps with the AWS CLI
 
-The console builds the Auto Scaling group for you. With the CLI, the Auto Scaling group must exist first, and then you connect it to the cluster:
+With the CLI, the Auto Scaling group must already exist. You then connect it to the cluster:
 
 ```powershell
 # create-cluster: create an empty cluster; --cluster-name: its name (without it, the name is "default")
@@ -326,7 +300,7 @@ aws ecs create-capacity-provider --name demo-asg-cp --auto-scaling-group-provide
 aws ecs put-cluster-capacity-providers --cluster demo-cluster --capacity-providers demo-asg-cp --default-capacity-provider-strategy capacityProvider=demo-asg-cp,weight=1
 ```
 
-Creating the Auto Scaling group and launch template is covered in a later lesson.
+A later lesson creates the Auto Scaling group and launch template.
 
 > **Remember this:** The Auto Scaling group adds and removes servers. With managed scaling, ECS tells it when.
 
@@ -334,17 +308,17 @@ Creating the Auto Scaling group and launch template is covered in a later lesson
 
 ### 5. ECS and other AWS services
 
-Running containers on ECS connects them to the rest of AWS with little extra work.
+ECS plugs your containers into other AWS services with little extra work. Each service below handles one job that the containers would otherwise do themselves.
 
 | Service | What it does for the containers | Example with MyWebApi |
 |:---|:---|:---|
-| Elastic Load Balancing (ELB) | An Application Load Balancer spreads incoming requests across all copies. | Users call one address. The load balancer sends each request to one of the six copies. |
-| IAM (Identity and Access Management) | A *task IAM role* gives the containers permission to call AWS services, with no keys stored in the image. | The API reads files from an Amazon S3 bucket. |
+| Elastic Load Balancing (ELB) | An Application Load Balancer spreads incoming requests across all copies. | Users call one address, and each request goes to one of the six copies. |
+| IAM (Identity and Access Management) | A *task IAM role* gives the containers permission to call AWS services, with no keys in the image. | The API reads files from an Amazon S3 bucket. |
 | CloudWatch Logs | Collects what each container writes to its console output. | You search all six copies' logs in one place. |
 | AWS Systems Manager | Patches and manages the EC2 instances. | You patch all three instances in one run. |
-| AWS Cloud Map | Gives services names other services can look up (service discovery). | Another service finds MyWebApi by name instead of IP address. |
+| AWS Cloud Map | Gives services names that other services can look up (service discovery). | Another service finds MyWebApi by name instead of IP address. |
 
-Later lessons set up the load balancer, IAM role, and logs in practice.
+Later lessons set these up in practice.
 
 ---
 
@@ -356,7 +330,7 @@ Later lessons set up the load balancer, IAM role, and logs in practice.
 | "An ECS cluster is a set of servers I must create first." | A cluster is a logical name. It can be empty, and it gets capacity from capacity providers. |
 | "Any EC2 instance can run ECS containers." | The instance needs a container runtime and the ECS agent, and must be registered to the cluster. |
 | "The Auto Scaling group scales my containers." | The group scales EC2 instances. ECS scales the number of container copies. |
-| "A target capacity of 100% is always best." | 100% leaves no spare room, so new copies wait for a new instance to start. A lower target trades cost for speed. |
+| "A target capacity of 100% is always best." | 100% leaves no spare room, so new copies wait for a new instance. A lower target trades cost for speed. |
 
 ---
 
@@ -365,7 +339,7 @@ Later lessons set up the load balancer, IAM role, and logs in practice.
 <details>
 <summary>1. One of three EC2 instances in an ECS cluster crashes. What happens to its containers?</summary>
 
-ECS notices that those containers are gone and starts replacements on the other instances that have room. If there is no room and managed scaling is on, the Auto Scaling group adds an instance.
+ECS starts replacements on the other instances that have room. If there is no room and managed scaling is on, the Auto Scaling group adds an instance.
 </details>
 
 <details>
@@ -377,7 +351,7 @@ An operating system, a container runtime such as Docker, and the ECS container a
 <details>
 <summary>3. The CapacityProviderReservation metric is 150 and the target capacity is 100. What does ECS do?</summary>
 
-The metric is above the target, so ECS tells the Auto Scaling group to add instances. A value of 150 means the containers need one and a half times the instances that are running.
+The metric is above the target, so ECS tells the Auto Scaling group to add instances. A value of 150 means the containers need one and a half times the running instances.
 </details>
 
 <details>
@@ -392,13 +366,13 @@ ECS Managed Instances. It runs on the full range of EC2 instance types, and AWS 
 
 #### Cost
 
-- ECS adds no charge of its own when you use EC2 instances. You pay for the instances, their disks, and any load balancer.
+- ECS adds no charge of its own with EC2. You pay for the instances, their disks, and any load balancer.
 - Instances bill while they run, even with no containers on them. Set the Auto Scaling group's minimum to 0 for test clusters.
 - CloudWatch Container Insights costs extra. Turn it on only when you need detailed metrics.
 
 #### Security
 
-- Keep the instances on the current Amazon Linux 2023 ECS-optimized AMI, and replace instances regularly to pick up fixes.
+- Keep the instances on the current Amazon Linux 2023 ECS-optimized AMI, and replace them regularly to pick up fixes.
 - Give each service its own task IAM role with only the permissions it needs.
 
 #### Real-world pitfalls
@@ -431,7 +405,7 @@ These tasks use only free calls: an empty cluster runs no EC2 instances. They ne
   aws ecs create-cluster --cluster-name demo-cluster --region us-east-1
   # list-clusters: show the ARNs of all clusters in the region
   aws ecs list-clusters --region us-east-1
-  # describe-clusters: show details; registeredContainerInstancesCount is 0 because no EC2 instances joined
+  # describe-clusters: registeredContainerInstancesCount is 0 because no EC2 instances joined
   aws ecs describe-clusters --clusters demo-cluster --region us-east-1
   ```
 
@@ -445,7 +419,7 @@ These tasks use only free calls: an empty cluster runs no EC2 instances. They ne
   aws ecs delete-cluster --cluster demo-cluster --region us-east-1
   ```
 
-  If you created a cluster with EC2 instances in the console, delete it from the console instead. That also deletes the CloudFormation stack, the Auto Scaling group, and its instances. Then check the EC2 console's **Instances** page shows none running.
+  If you created a cluster with EC2 instances in the console, delete it from the console instead. That also deletes the CloudFormation stack, the Auto Scaling group, and its instances. Then check that the EC2 console's **Instances** page shows none running.
 
 ---
 
