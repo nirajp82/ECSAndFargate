@@ -168,21 +168,25 @@ Before containers, each app got its own EC2 instance. Each one had its own OS to
 
 ```mermaid
 flowchart TB
+    ECS["Amazon ECS<br/>AWS service, outside the instance"]
     subgraph HOST["One EC2 instance: t3.medium in us-east-1"]
-        direction TB
-        OS["Operating system: Amazon Linux 2023<br/>one kernel, shared by all containers"]
-        RT["Container runtime: Docker"]
-        AG["ECS agent"]
-        C1["Container: my-web-api copy 1"]
-        C2["Container: my-web-api copy 2"]
-        OS --> RT
-        RT --> C1
-        RT --> C2
-        OS --> AG
+        subgraph OS["Operating system: Amazon Linux 2023, one kernel shared by every container"]
+            direction TB
+            AG["ECS agent<br/>itself runs as a container"]
+            RT["Container runtime: Docker"]
+            C1["Container: my-web-api copy 1"]
+            C2["Container: my-web-api copy 2"]
+            AG -->|"Asks Docker to start<br/>and stop containers"| RT
+            RT -->|"Runs"| C1
+            RT -->|"Runs"| C2
+        end
     end
+    ECS <-->|"Instructions in,<br/>status reports out"| AG
+    classDef aws fill:#8c4f00,stroke:#ff9900,color:#ffffff
     classDef base fill:#3d444d,stroke:#8b949e,color:#ffffff
     classDef ctr fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    class OS,RT,AG base
+    class ECS aws
+    class RT,AG base
     class C1,C2 ctr
 ```
 
