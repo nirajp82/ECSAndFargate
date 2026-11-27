@@ -11,8 +11,9 @@ These are my plain-English notes for each lesson. `CLAUDE.md` holds the rules fo
 | # | Section | Status |
 |:---:|:---|:---:|
 | 1 | Introduction | In progress |
+| 2 | ECS | In progress |
 
-(The section name "Introduction" is a placeholder until the full Udemy curriculum is pasted in.)
+(The section names are placeholders until the full Udemy curriculum is pasted in.)
 
 ---
 
@@ -27,3 +28,9 @@ These are my plain-English notes for each lesson. `CLAUDE.md` holds the rules fo
 | 3 | (not written yet) | | |
 | 4 | Intro to Microservices | [04-intro-to-microservices.md](01-introduction/04-intro-to-microservices.md) | Done |
 | 5 | Intro to Containers | [05-intro-to-containers.md](01-introduction/05-intro-to-containers.md) | Done |
+
+#### Section 2: ECS
+
+| # | Lesson | Notes | Status |
+|:---:|:---|:---|:---:|
+| | (no lessons written yet) | | |
