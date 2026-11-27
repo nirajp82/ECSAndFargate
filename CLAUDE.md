@@ -217,3 +217,12 @@ lessons build on it. Before writing a lesson, search my Docker notes for the sam
   versus a task definition's port mappings, or a Compose file versus a task definition with
   several containers. A two-column table with a "Use it when" column works well.
 - **Read-only.** Never edit, commit to, or push the Docker repo from this project.
+
+---
+
+## 10. Reviewing a page
+
+When I say "review the page", "review the lesson", or "review lesson N", use the `review-lesson` skill
+(`.claude/skills/review-lesson/`). It reads this file fresh, runs `check_lesson.py` for the mechanical rules,
+re-reads the whole page as a beginner against every section above, fixes what is wrong, commits, and reports.
+Also run the review on every new lesson before step 7 (commit) of the workflow.
