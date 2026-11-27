@@ -51,7 +51,7 @@ flowchart LR
 
 #### What Fargate is
 
-AWS Fargate is a serverless compute engine for containers. It works with Amazon ECS and with Amazon EKS (AWS's Kubernetes service). You never see, patch, or scale the servers underneath. You set CPU and memory for each *task* (one or more containers that run together), and AWS runs the task on its own capacity. Each task gets its own kernel and its own network interface.
+AWS Fargate is a serverless compute engine for containers. It works with Amazon ECS and with Amazon EKS (AWS's Kubernetes service). You never set up (*provision*), patch, or scale the servers underneath. You define what each container needs, and set CPU and memory for each *task* (one or more containers that run together), and AWS runs the task on its own capacity. Each task gets its own kernel and its own network interface.
 
 #### Sizing and running a Fargate task
 
@@ -127,6 +127,7 @@ One strategy can hold up to 20 providers, but never Fargate and EC2 providers to
 | Term | Plain meaning |
 |:---|:---|
 | AWS Fargate | A service where AWS runs your containers on its own servers, so you never manage servers. |
+| Provision | To set up a resource so it is ready to use, such as launching and configuring an EC2 instance. On Fargate, AWS provisions the servers for you. |
 | Serverless | You use computing power without seeing or managing the servers behind it. AWS Lambda works the same way. |
 | Task | ECS's word for one or more containers that run together. A later lesson covers tasks in detail. |
 | vCPU | A virtual CPU: one share of a processor. 1 vCPU equals 1024 *CPU units* in ECS. |
@@ -447,7 +448,7 @@ These tasks are free: a cluster with no running tasks costs nothing. They need t
 ## FAQ
 
 **Q1. What is "AWS Fargate"?**
-AWS Fargate is a serverless compute engine for containers. It runs your ECS or EKS tasks on AWS-managed capacity, so you never pick, patch, or scale servers.
+AWS Fargate is a serverless compute engine for containers. It runs your ECS or EKS tasks on AWS-managed capacity, so you never provision, patch, or scale servers. You only define what your containers need.
 
 **Q2. What do I still have to decide when I use Fargate?**
 You decide the CPU and memory for each task, the image, and the networking settings. You also keep the image small and make the app shut down cleanly.
