@@ -1,6 +1,6 @@
 ---
 name: review-lesson
-description: Review a lesson note against every rule in CLAUDE.md (plain English, template order, revision summary, FAQ, mix-ups, test yourself, AWS rules, Docker links), fix what is wrong, and report. Use when the user says "review the page", "review the lesson", "review lesson N", "check the notes", or types /review-lesson.
+description: Review a lesson note against every rule in CLAUDE.md (plain English, template order, revision summary, mix-ups, test yourself, AWS rules, Docker links), fix what is wrong, and report. Use when the user says "review the page", "review the lesson", "review lesson N", "check the notes", or types /review-lesson.
 ---
 
 # Review a lesson note
@@ -22,8 +22,7 @@ python .claude/skills/review-lesson/check_lesson.py <path-to-lesson.md>
 ```
 
 It checks: title and header line, identical header and footer navigation tables, template sections and order,
-revision summary parts, "On this page" anchors, `---` separators, FAQ count, numbering, answers and the 3
-"(Real world)" questions, test-yourself and mix-up counts, emoji, `**Warning:**` format, code fence languages,
+revision summary parts, "On this page" anchors, `---` separators, no FAQ section, test-yourself and mix-up counts, emoji, `**Warning:**` format, code fence languages,
 ASCII box art, account IDs and access keys, local-path links, practice cleanup, sentence length, and page length.
 
 - Fix every ERROR.
@@ -41,7 +40,9 @@ Read every line from top to bottom. The script cannot judge these, so check each
 - No vague "it", "this", or "that" where the thing is not obvious. Name the thing.
 - Every file has a full path; every command and code line is explained by a comment inside the code block.
 - The page says *why*, not just *what*. Options come with "when to use" guidance.
-- No marketing words, no filler, no repetition outside the revision summary and FAQ.
+- No marketing words, no filler, no repetition outside the revision summary.
+- Every section, diagram, and line earns its place. Remove anything that only repeats a table, a
+  definition, or another section, or that exists only because the template lists it.
 
 **Revision summary (section 4)**
 - It stands alone: no reference to "the running example", "the diagram above", or screenshots.
@@ -49,17 +50,13 @@ Read every line from top to bottom. The script cannot judge these, so check each
 - Each topic uses the format that reads fastest: comparisons and lists of pieces are tables (with "Use it when"), processes are numbered lists. Cut anything that only fills the template.
 - One `####` per main idea, full sentences, no arrows or shorthand.
 - Every number, setting, command, and warning in the body also appears here.
-- Has `#### When to use ...` when the lesson has options, and `#### Key takeaways` matching the 3 real-world FAQ questions.
-
-**FAQ (section 6)**
-- 10-13 questions in lesson order, the last 3 "(Real world)" scenarios ("A team lead asks... How do you answer?").
-- Each question reads correctly on its own, out of context, in the words a beginner would say aloud.
-- Terms being asked about are in quotes. One thing per question. Answers are 1-3 sentences and stand alone.
+- Has `#### When to use ...` when the lesson has options, and `#### Key takeaways` with three real-world scenarios.
 
 **Other sections**
 - Common mix-ups: 4-6 rows of a real wrong idea versus what really happens.
 - Test yourself: 3-4 questions with answers hidden in `<details>`.
-- Diagrams are Mermaid with plain-word labels and dark-mode-friendly colours.
+- Diagrams are Mermaid with plain-word labels and dark-mode-friendly colours. Each one shows something a
+  table or one sentence cannot (CLAUDE.md section 3); remove any that is just a line of boxes.
 - Practical notes: 2-5 bullets per `####` topic.
 
 **Facts and AWS rules (sections 1 and 8)**
@@ -98,7 +95,7 @@ Follow CLAUDE.md: commit without asking, with a message such as `Review Lesson 5
 ## 6. Report briefly
 
 1. Which files were reviewed.
-2. What was fixed, grouped by rule area (plain English, FAQ, summary, facts, links).
+2. What was fixed, grouped by rule area (plain English, padding, summary, facts, links).
 3. Warnings kept on purpose, and why.
 4. Anything that needs the user: a fact you could not verify, a missing image, a lesson link that cannot exist yet.
 5. The commit message, and whether it was pushed.

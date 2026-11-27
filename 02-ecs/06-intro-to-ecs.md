@@ -23,32 +23,10 @@
 | [Test yourself](#test-yourself) | Four quiz questions |
 | [Practical notes](#practical-notes) | Cost, security, and real-world pitfalls |
 | [My notes / practice](#my-notes--practice) | Hands-on tasks |
-| [FAQ](#faq) | Questions and answers |
 
 ---
 
 ### Revision summary
-
-```mermaid
-flowchart LR
-    subgraph REG["Amazon ECR"]
-        IMG["Container images"]
-    end
-    subgraph ECSBOX["Amazon ECS"]
-        ECS["Orchestrator<br/>places, restarts, and scales containers"]
-    end
-    subgraph VPC["Your VPC"]
-        ASG["Auto Scaling group<br/>of EC2 container instances"]
-    end
-    ECS -->|"starts containers on"| ASG
-    ASG -->|"pulls images from"| IMG
-    classDef aws fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    classDef host fill:#3d444d,stroke:#8b949e,color:#ffffff
-    class IMG,ECS aws
-    class ASG host
-```
-
-**Why it matters:** With many containers on many servers, something must decide where each container runs and restart it when a server fails. ECS does that job.
 
 #### Container orchestration
 
@@ -172,8 +150,6 @@ An orchestrator works like a restaurant's head waiter. Guests (containers) arriv
 | Restarts failed containers | Only with a restart policy, on that one machine | Yes, on any healthy instance |
 | Use it when | You develop or test on your own laptop. | You run containers in production on AWS. |
 
-> **Remember this:** One machine, you can manage by hand. Many machines need an orchestrator, and on AWS that is ECS.
-
 ---
 
 ### 2. The pieces of ECS on EC2
@@ -246,8 +222,6 @@ A capacity option is where ECS gets the servers for your containers. ECS offers 
 
 This lesson focuses on plain EC2 instances. Fargate is the next lesson.
 
-> **Remember this:** With EC2, ECS manages the containers and you manage the servers.
-
 ---
 
 ### 4. Scaling the EC2 instances
@@ -301,8 +275,6 @@ aws ecs put-cluster-capacity-providers --cluster demo-cluster --capacity-provide
 ```
 
 A later lesson creates the Auto Scaling group and launch template.
-
-> **Remember this:** The Auto Scaling group adds and removes servers. With managed scaling, ECS tells it when.
 
 ---
 
@@ -420,43 +392,6 @@ These tasks use only free calls: an empty cluster runs no EC2 instances. They ne
   ```
 
   If you created a cluster with EC2 instances in the console, delete it from the console instead. That also deletes the CloudFormation stack, the Auto Scaling group, and its instances. Then check that the EC2 console's **Instances** page shows none running.
-
----
-
-## FAQ
-
-**Q1. What does "container orchestration" mean?**
-Container orchestration is software that decides which server runs each container, starts and stops containers, and replaces them when they fail. Amazon ECS is AWS's container orchestrator.
-
-**Q2. What is an "ECS cluster"?**
-An ECS cluster is a named, logical group of capacity in one AWS region where ECS runs your containers. A cluster can be empty and gets its servers from capacity providers.
-
-**Q3. What is a "container instance" in ECS?**
-A container instance is an EC2 instance that runs the ECS container agent and is registered to a cluster. ECS can place containers on it.
-
-**Q4. What does the ECS container agent do?**
-The ECS container agent runs on each container instance. It registers the instance with the cluster, reports free CPU and memory, and starts or stops containers when ECS asks.
-
-**Q5. What is a "capacity provider"?**
-A capacity provider tells ECS where a cluster's servers come from. The options are an Auto Scaling group of EC2 instances, ECS Managed Instances, or Fargate.
-
-**Q6. With ECS on EC2, who patches the operating system on the servers?**
-You do. ECS manages the containers, but patching, AMI updates, and choosing instance types stay with your team.
-
-**Q7. What is "managed scaling" in ECS?**
-Managed scaling lets ECS decide when the Auto Scaling group adds or removes EC2 instances. ECS compares its `CapacityProviderReservation` metric with your target capacity, which defaults to 100%.
-
-**Q8. When should I build my own Auto Scaling group instead of letting ECS create one?**
-Build your own only when you must scale on something ECS does not watch, such as a queue length. You then also install the ECS agent and write the scaling rules yourself.
-
-**Q9. (Real world) A manager says, "We use ECS now, so nobody needs to look after servers." How do you answer?**
-That is true only with Fargate or ECS Managed Instances. With plain EC2 instances, the team still patches the operating system, updates the AMI, and sizes the instances.
-
-**Q10. (Real world) During a sale, new copies of your service stay in "pending" because the cluster is full. What do you change?**
-Turn on managed scaling for the Auto Scaling group capacity provider, so ECS adds instances when copies cannot be placed. Lower the target capacity, such as to 80%, to keep spare room for sudden spikes.
-
-**Q11. (Real world) A teammate wants to hand-build the Auto Scaling group "to have more control." How do you answer?**
-Start with the ECS-created group and managed scaling, which already scales instances to fit the containers. Build your own only for a scaling rule ECS cannot express, because you then own the agent setup and the rules.
 
 ---
 

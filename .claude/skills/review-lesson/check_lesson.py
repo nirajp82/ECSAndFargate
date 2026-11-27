@@ -15,7 +15,6 @@ REQUIRED_SECTIONS = [
     "### Test yourself",
     "### Practical notes",
     "## My notes / practice",
-    "## FAQ",
 ]
 EMOJI = re.compile(
     "[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F000-\U0001F2FF⭐⬆↔-⇿✅❌⚠]"
@@ -117,8 +116,6 @@ def check(path: Path):
     # Comparisons should be tables: flag runs of 3+ bold-led bullets in the summary
     if re.search(r"(?m)(^- \*\*[^*]+\*\*.*\n){3,}", rs.split("#### Key takeaways", 1)[0]):
         add("WARN", "summary", "Run of 3+ bold-led bullets in the revision summary; a comparison or list of pieces reads better as a table.")
-    if "```mermaid" not in rs:
-        add("ERROR", "summary", "Revision summary lacks an overview Mermaid diagram.")
     if "#### Key takeaways" not in rs:
         add("ERROR", "summary", "Revision summary lacks '#### Key takeaways'.")
     rs_lines = len([l for l in rs.splitlines() if l.strip()])
@@ -150,29 +147,11 @@ def check(path: Path):
             if prev and prev[-1].strip() != "---":
                 add("WARN", "separators", f"Line {n} '{h}' is not preceded by a --- separator.")
 
-    # 7. FAQ format
-    faq = body.split("\n## FAQ", 1)
-    if len(faq) == 2:
-        faq_text = faq[1].split("\n| Previous", 1)[0]
-        qs = re.findall(r"^\*\*Q(\d+)\. (.+?)\*\*\s*$", faq_text, re.M)
-        nums = [int(q[0]) for q in qs]
-        if not 10 <= len(qs) <= 13:
-            add("ERROR", "faq", f"FAQ has {len(qs)} questions; rule is 10-13.")
-        if nums != list(range(1, len(nums) + 1)):
-            add("ERROR", "faq", f"FAQ numbering has gaps or is out of order: {nums}.")
-        for num, q in qs:
-            if not q.rstrip().endswith("?"):
-                add("ERROR", "faq", f"Q{num} does not end with a question mark.")
-            first = q.replace("(Real world)", "").split()
-            if first and first[0].lower() in ("it", "this", "that"):
-                add("WARN", "faq", f"Q{num} starts with a vague '{first[0]}'.")
-        real = [q for q in qs if "(Real world)" in q[1]]
-        if len(real) != 3 or (qs and "(Real world)" not in qs[-1][1]):
-            add("ERROR", "faq", f"FAQ needs exactly 3 '(Real world)' questions at the end; found {len(real)}.")
-        # every question must have an answer line right after it
-        for m in re.finditer(r"^\*\*Q(\d+)\..*\*\*\s*\n(.*)$", faq_text, re.M):
-            if not m.group(2).strip():
-                add("ERROR", "faq", f"Q{m.group(1)} has no answer on the next line.")
+    # 7. No FAQ section: Words to know, mix-ups, and Test yourself already cover it
+    if re.search(r"(?m)^## FAQ\s*$", body):
+        add("ERROR", "faq", "Remove the FAQ section (CLAUDE.md section 5); it only repeats the rest of the page.")
+    if "**Remember this:**" in body:
+        add("WARN", "padding", "'Remember this' quotes are no longer used; they repeat the section's opening definition.")
 
     # 8. Test yourself: 3-4 <details>
     ty = body.split("### Test yourself", 1)
@@ -243,7 +222,7 @@ def check(path: Path):
     # 15. Practice section ends with cleanup
     pr = body.split("## My notes / practice", 1)
     if len(pr) == 2:
-        sec = pr[1].split("\n## FAQ", 1)[0].lower()
+        sec = pr[1].split("\n| Previous", 1)[0].lower()
         if "- [ ]" not in sec:
             add("ERROR", "practice", "My notes / practice has no '- [ ]' tasks.")
         if "clean" not in sec:

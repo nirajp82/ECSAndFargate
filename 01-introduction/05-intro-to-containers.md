@@ -24,30 +24,10 @@
 | [Test yourself](#test-yourself) | Four quiz questions |
 | [Practical notes](#practical-notes) | Real-world advice |
 | [My notes / practice](#my-notes--practice) | Hands-on tasks |
-| [FAQ](#faq) | Questions and answers |
 
 ---
 
 ### Revision summary
-
-```mermaid
-flowchart LR
-    subgraph APP["Your application"]
-        MS["Microservice<br/>small program, one job"]
-    end
-    subgraph PKG["Packaging"]
-        CT["Container<br/>the program plus<br/>everything it needs"]
-    end
-    subgraph AWS["AWS"]
-        ECR["Amazon ECR<br/>stores the images"]
-        ECS["Amazon ECS and Fargate<br/>run the containers"]
-    end
-    MS -->|"packed into a"| CT -->|"image pushed to"| ECR --> ECS
-    classDef past fill:#3d444d,stroke:#8b949e,color:#ffffff
-    classDef now fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    class MS,ECR,ECS past
-    class CT now
-```
 
 **Why it matters:** An app that works on a laptop often fails on a server with different software. A container carries everything the app needs, so it runs the same everywhere.
 
@@ -169,8 +149,6 @@ Without containers, the developer waits for the operations team to install the r
 
 A shipping container is a standard steel box. A crane lifts it from a ship onto a train or a truck, and nobody opens it on the way. A software container works the same way: you pack the app once, and any machine with a container engine runs it unchanged.
 
-> **Remember this:** A container packs the app with everything it needs, so it runs the same everywhere.
-
 ---
 
 ### 2. What a container holds
@@ -201,8 +179,6 @@ CMD ["python3", "/app/app.py"]
 [Dockerfiles in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_02_DockerFile.md) explain each instruction.
 
 Because there is no kernel inside, a container starts in seconds: there is no operating system to boot, only a program to start. The image still carries Ubuntu's *files*, such as its package manager and shell.
-
-> **Remember this:** A container brings its own files, but borrows the host's kernel.
 
 ---
 
@@ -249,8 +225,6 @@ Think of a printed worksheet under tracing paper. Three students share the works
 
 Containers and VMs often work together. On AWS, containers usually run inside VMs: EC2 instances for ECS on EC2, or isolated virtual environments that AWS manages for Fargate.
 
-> **Remember this:** VMs each carry a whole OS. Containers share one kernel and add only a thin layer each.
-
 ---
 
 ### 4. The container host
@@ -266,19 +240,6 @@ A container host is the machine, physical or virtual, that runs your containers.
 ### 5. From source code to running container
 
 Getting from source code to a running container takes five pieces: the code, its dependencies, a container engine, an image, and a registry. The engine builds the image once, the registry stores it, and any host can then run it.
-
-```mermaid
-sequenceDiagram
-    participant Dev as Developer
-    participant Eng as Container engine (Docker)
-    participant Reg as Registry (Docker Hub or ECR)
-    participant Host as Container host
-    Dev->>Eng: docker build (source code + Dockerfile)
-    Eng-->>Dev: Image python-app is ready
-    Dev->>Reg: docker push the image
-    Host->>Reg: docker pull the image
-    Host->>Host: docker run: start one or more containers
-```
 
 1. **The developer writes the source code**, `app.py`, on their laptop.
 2. **The developer defines the dependencies** in the `Dockerfile`: start from Ubuntu, install Python 3, copy the code in.
@@ -307,8 +268,6 @@ sequenceDiagram
    ```
 
 An image is like a cake mould, and a container is a cake made from it. You make the mould once and bake as many cakes as you need.
-
-> **Remember this:** Build the image once, store it in a registry, run it as many containers as you need.
 
 ---
 
@@ -399,7 +358,6 @@ AWS manages the container host. Each Fargate task has its own isolation boundary
 
 #### Security and cost
 
-- Containers on one host share its kernel, so a kernel flaw could affect them all. On ECS on EC2, keep the host AMI patched.
 - Containers pack many services onto one host, which uses hardware better than one VM per service.
 - Amazon ECR charges for stored image data, so delete old images you no longer need.
 
@@ -452,49 +410,6 @@ These tasks run only on your own computer with Docker Desktop. They do not use A
   # image rm: delete the python-app image and the Ubuntu image from your laptop
   docker image rm python-app ubuntu
   ```
-
----
-
-## FAQ
-
-**Q1. What problem do containers solve?**
-Software often breaks when it moves between environments, because each one has different software versions, security rules, or network settings. A container carries the app with everything it needs, so it runs the same everywhere.
-
-**Q2. What is a "container"?**
-A container is a running package that holds an application with its runtime, libraries, and configuration files. It is isolated from other containers on the same machine.
-
-**Q3. Why are containers called "containers"?**
-The name comes from shipping containers, which move between ships, trains, and trucks without being opened. A software container moves between machines without its contents changing.
-
-**Q4. What is the difference between a container and a virtual machine?**
-A virtual machine runs a full operating system with its own kernel. A container shares the host's kernel, so it is smaller and starts much faster.
-
-**Q5. Does a container have its own operating system?**
-A container has no kernel of its own and uses the host's kernel. However, most images include an operating system's files, such as Ubuntu's tools.
-
-**Q6. What is a "container engine"?**
-A container engine is the software that builds images and starts and stops containers. Docker is the most common one.
-
-**Q7. What is a "container host"?**
-A container host is the physical server or VM that runs the container engine and the containers. It needs an operating system that is compatible with the containers, such as Linux for Linux containers.
-
-**Q8. What is the difference between an image and a container?**
-An image is a read-only template built once. A container is one running copy made from that image, and one image can start many containers.
-
-**Q9. What is a "container registry"?**
-A container registry is a store of images. Developers push images into it, and container hosts pull images from it. Docker Hub and Amazon ECR are examples.
-
-**Q10. What happens to files an app writes inside a container when the container is deleted?**
-They are deleted too, because they live in that container's own writable layer. Data you need to keep belongs in a database, a volume, or storage such as Amazon S3.
-
-**Q11. (Real world) A developer says, "It works on my laptop, but it fails on the test server." How do you answer?**
-Suggest packaging the app as a container image. The test server then runs the exact same files, runtime, and libraries as the laptop, which removes most environment differences.
-
-**Q12. (Real world) Your manager asks why the team should move from one VM per service to containers. How do you answer?**
-Each VM carries a whole operating system, which wastes memory, CPU, and disk. Containers share one kernel, so many more services fit on the same hardware and they start in seconds.
-
-**Q13. (Real world) A security reviewer says containers are unsafe because they share a kernel. How do you answer on AWS?**
-On ECS with EC2, containers on one instance do share its kernel, so keep the AMI patched. On ECS with Fargate, each task has its own isolation boundary and does not share a kernel with other tasks.
 
 ---
 

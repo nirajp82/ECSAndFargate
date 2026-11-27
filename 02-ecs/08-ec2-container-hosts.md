@@ -23,34 +23,10 @@
 | [Test yourself](#test-yourself) | Four quiz questions |
 | [Practical notes](#practical-notes) | Cost, security, and pitfalls |
 | [My notes / practice](#my-notes--practice) | Hands-on tasks |
-| [FAQ](#faq) | Questions and answers |
 
 ---
 
 ### Revision summary
-
-```mermaid
-flowchart LR
-    subgraph ECRBOX["Amazon ECR: stores the images"]
-        IMG["Image my-web-api<br/>tags 1.0 and 1.1"]
-    end
-    subgraph ECSBOX["Amazon ECS: the orchestrator"]
-        CP["ECS decides which host<br/>runs each container"]
-    end
-    subgraph CLUSTER["Your VPC: a cluster of EC2 container hosts"]
-        direction TB
-        H1["EC2 host 1<br/>OS + Docker + ECS agent<br/>containers"]
-        H2["EC2 host 2<br/>OS + Docker + ECS agent<br/>containers"]
-    end
-    CP <-->|"the ECS agent on each host<br/>talks to ECS"| CLUSTER
-    CLUSTER -->|"each host pulls images"| ECRBOX
-    classDef aws fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    classDef host fill:#9a6700,stroke:#d29922,color:#ffffff
-    class IMG,CP aws
-    class H1,H2 host
-```
-
-**Why it matters:** ECS can only use an EC2 instance that runs the ECS agent. You must still patch, update, and scale those instances yourself.
 
 #### Amazon ECR
 
@@ -160,19 +136,6 @@ A registry is like a library. You put a book on the shelf once, and any branch (
 
 #### Pushing an image to ECR
 
-```mermaid
-sequenceDiagram
-    participant You as You (laptop, Docker)
-    participant ECR as Amazon ECR<br/>(us-east-1)
-    participant ECS as Amazon ECS
-    participant Host as EC2 container host
-    You->>ECR: docker push my-web-api:1.0
-    You->>ECS: Run 6 copies of my-web-api:1.0
-    ECS->>Host: Start 2 copies here
-    Host->>ECR: Pull my-web-api:1.0
-    Host->>Host: Docker starts 2 containers
-```
-
 The commands you run on your laptop, in PowerShell:
 
 ```powershell
@@ -194,8 +157,6 @@ docker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/my-web-api:1.0
 ```
 
 The task definition names the image by that same full address. You build the image as in [building an image in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_03_Docker_CreateImage.md).
-
-> **Remember this:** ECR stores the images. ECS never stores them; each host pulls them from ECR.
 
 ---
 
@@ -245,8 +206,6 @@ Two copies of MyWebApi both listen on port 8080 inside their containers, but the
 
 On EC2, `bridge` is the default network mode for Linux. Fargate allows only `awsvpc`.
 
-> **Remember this:** A container host is an EC2 instance plus a container runtime plus the ECS agent. Its containers share one kernel.
-
 ---
 
 ### 3. A cluster of container hosts
@@ -259,24 +218,6 @@ A cluster is a named group of container hosts. ECS treats the group as one pool 
 
 You do not tell each host what to run. You tell ECS "run 6 copies of `my-web-api:1.0`". ECS looks at each host's free CPU and memory and chooses where each copy goes (this is called *task placement*). A later lesson covers placement strategies, such as spreading copies across Availability Zones.
 
-```mermaid
-flowchart TB
-    ECS["Amazon ECS<br/>wants 6 copies of my-web-api"]
-    subgraph CL["Cluster demo-cluster, us-east-1"]
-        direction LR
-        A["Host A<br/>ECS agent<br/>copy 1, copy 2"]
-        B["Host B<br/>ECS agent<br/>copy 3, copy 4"]
-        C["Host C<br/>ECS agent<br/>copy 5, copy 6"]
-    end
-    ECS --> A
-    ECS --> B
-    ECS --> C
-    classDef aws fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    classDef host fill:#9a6700,stroke:#d29922,color:#ffffff
-    class ECS aws
-    class A,B,C host
-```
-
 #### What happens when something fails
 
 | What fails | Who notices | What happens |
@@ -285,8 +226,6 @@ flowchart TB
 | A whole host stops | The ECS service, then the Auto Scaling group | ECS starts the lost copies on other hosts with room. The Auto Scaling group launches a new instance. |
 
 ECS itself never launches EC2 instances. Without an Auto Scaling group, a dead host stays dead and the cluster has less room. [Lesson 6](06-intro-to-ecs.md#4-scaling-the-ec2-instances) shows how to set up that group.
-
-> **Remember this:** ECS replaces containers. The Auto Scaling group replaces instances.
 
 ---
 
@@ -357,8 +296,6 @@ Example output:
 {"Cluster":"demo-cluster","ContainerInstanceArn":"arn:aws:ecs:us-east-1:123456789012:container-instance/demo-cluster/1a2b3c4d5e6f","Version":"Amazon ECS Agent - v1.x.x"}
 ```
 
-> **Remember this:** No agent, no ECS. The agent needs the cluster name in `/etc/ecs/ecs.config` and an instance role.
-
 ---
 
 ### 5. Looking after the hosts
@@ -387,8 +324,6 @@ On Fargate, AWS runs the hosts, and you set CPU and memory per task instead ([Le
 | Containers per kernel | Many containers share one kernel | One task per kernel |
 | Server access, GPUs, custom AMIs | Yes | No |
 | Use it when | You need control of the server or cheap steady capacity | You want no server work |
-
-> **Remember this:** EC2 hosts give you control and give you the chores. Fargate removes the chores.
 
 ---
 
@@ -443,14 +378,12 @@ Without it, someone can push different code under an existing tag such as `1.0`,
 
 #### Security
 
-- Give the instance role only `AmazonEC2ContainerServiceforEC2Role`. Put your app's own permissions in a task role.
 - Turn on scan on push and tag immutability for every repository.
 
 #### Real-world pitfalls
 
 - An instance launched from a plain Amazon Linux AMI has no agent, so it never joins the cluster.
 - A cluster with no spare room cannot place new copies. Those tasks wait in a `PROVISIONING` or `PENDING` state.
-- Long-lived hosts drift behind on patches. Replace them on a schedule.
 
 ---
 
@@ -480,49 +413,6 @@ These tasks need the AWS CLI and Docker on your laptop.
   # docker rmi: delete the two local image names you created
   docker rmi 123456789012.dkr.ecr.us-east-1.amazonaws.com/my-web-api:1.0 my-web-api:latest
   ```
-
----
-
-## FAQ
-
-**Q1. What is "Amazon ECR"?**
-Amazon ECR (Elastic Container Registry) is AWS's private store for container images. ECS, EKS, and your own servers pull images from it.
-
-**Q2. How do I keep several versions of the same image in ECR?**
-Push each version with its own tag, such as `1.0` and `1.1`, into the same repository. Turn on tag immutability so a tag can never point to different code.
-
-**Q3. Are images stored in ECR encrypted?**
-Yes, always. ECR uses AES-256 encryption with keys AWS manages by default. You can choose an AWS KMS key instead when you create the repository.
-
-**Q4. What is an "EC2 container host"?**
-An EC2 container host is an EC2 instance that runs an operating system, a container runtime such as Docker, and the ECS agent. ECS can place containers on it.
-
-**Q5. Do containers on the same EC2 host share an operating system?**
-Yes. They share one operating system and one kernel, but each container has its own files and processes. That is why one host can run many containers cheaply.
-
-**Q6. What does the "ECS agent" do?**
-The ECS agent is the bridge between ECS and the instance. It registers the instance with a cluster, reports free CPU and memory, and starts, stops, and monitors containers when ECS asks.
-
-**Q7. How does an EC2 instance know which ECS cluster to join?**
-The agent reads `ECS_CLUSTER` from the file `/etc/ecs/ecs.config` on the instance. You usually write that line with a user data script at launch. Without it, the agent joins the cluster named `default`.
-
-**Q8. Where do I get an EC2 image with the ECS agent already installed?**
-Use the Amazon ECS-optimized AMI from AWS. Get its current ID from AWS Systems Manager, or search for `amazon-linux-2023-ami-ecs` under public AMIs in the EC2 console.
-
-**Q9. Who patches the EC2 instances in an ECS cluster?**
-You do. Replace the instances regularly with the newest ECS-optimized AMI, which brings a patched operating system, Docker, and agent together.
-
-**Q10. Does ECS replace an EC2 instance that fails?**
-No. ECS restarts the lost containers on other hosts. An Auto Scaling group replaces the instance itself.
-
-**Q11. (Real world) A teammate launched an EC2 instance for the cluster, but it never shows up in ECS. How do you help?**
-Check that the instance used the ECS-optimized AMI, so the agent is installed and running. Then check `ECS_CLUSTER` in `/etc/ecs/ecs.config` and that the instance role includes `AmazonEC2ContainerServiceforEC2Role`.
-
-**Q12. (Real world) A security auditor asks who patches the servers behind your ECS containers. How do you answer?**
-On EC2 container hosts, our team does, by replacing instances with the newest ECS-optimized AMI on a schedule. On Fargate, AWS patches the hosts.
-
-**Q13. (Real world) A team lead says the team spends too much time on server upkeep for the ECS cluster. What do you suggest?**
-Move the services to Fargate, where AWS runs and patches the hosts. ECS still does the orchestration, and the team only sets CPU and memory per task.
 
 ---
 

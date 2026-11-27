@@ -67,7 +67,10 @@ When the course only names a technique, show a short concrete example first, the
 
 ### Keep it short, but never useless
 - Aim for 250-400 lines of text per lesson. The revision summary is about 40 lines.
-- Say each idea once in the body. Only the revision summary and FAQ may repeat it.
+- Say each idea once in the body. Only the revision summary may repeat it.
+- Every section must earn its place. Never add a section, diagram, or line just because the
+  template lists it. If it only repeats what a table, a definition, or another section already
+  says, leave it out.
 - One everyday comparison per main idea, in 1-3 sentences.
 - Do not re-teach earlier lessons: one line plus a link. Do not teach later lessons either.
 - Cut repetition, never facts. If an important detail pushes past the limit, keep it.
@@ -87,7 +90,6 @@ thing, and where is it? Do I know every word? If any answer is "not sure," rewri
 | One running example | One realistic task used through the whole lesson. |
 | Concrete details | Real file names, real content, the exact command, the exact output. |
 | Step-by-step walkthrough | For a process, one sub-section per step with exactly what happens. |
-| Remember this | A one or two-line memory hook in a quote block starting **Remember this:** |
 | Common mix-ups table | Wrong idea versus what really happens. 4-6 rows. |
 | Test yourself | 3-4 quiz questions with answers hidden in `<details>`. |
 | Warnings | Real risks with a concrete example of what goes wrong. |
@@ -97,7 +99,10 @@ Use as many Mermaid diagrams as help (```mermaid blocks), never ASCII box art.
 - `flowchart TD` for a process or decision. `flowchart LR` with `subgraph`s for where things
   live and how they connect. `sequenceDiagram` for who sends what to whom, step by step.
 - Plain-word node labels, `<br/>` for line breaks, colours that work in dark mode.
-- Put one overview diagram at the top of the revision summary showing where the idea fits.
+- Draw a diagram only when it shows something a table or one sentence cannot: two independent
+  choices, who sends what to whom, or how pieces are layered. A straight line of three or four
+  boxes is a sentence, not a diagram. The revision summary needs no diagram unless one passes
+  this test.
 - Use ```text blocks only for literal content: folder trees, command output.
 
 ---
@@ -122,7 +127,8 @@ I revise from the top of each lesson, so it must stand on its own.
   shorthand in place of words.
 - Cover every fact I need: each main idea, command, setting, number, and warning.
 - Never refer to the running example or the screenshots. Describe any example fully.
-- End with `#### Key takeaways`: one bullet per real-world FAQ question, starting with the scenario in bold, then the answer.
+- End with `#### Key takeaways`: three real-world scenarios ("A team lead asks..."), each a
+  bullet starting with the scenario in bold, then the answer in 1-2 sentences.
 
 ---
 
@@ -154,32 +160,23 @@ removed except hyphens, spaces become "-". "My notes / practice" -> #my-notes--p
 ### Practical notes      (cost, performance, limits, security, real-world pitfalls,
                           trade-offs: whatever applies; 2-5 bullets per #### topic)
 ## My notes / practice   (- [ ] small, specific hands-on tasks)
-## FAQ
 (footer: the same navigation table as the header)
 ````
 
 - Main sections are `###`, separated by `---`. Sub-sections are `####`.
-- No "big picture" or "recap" section: the revision summary already does both jobs. Aim for 10 FAQ
-  questions, and never repeat in the body what a table or diagram already shows.
+- No "big picture", "recap", or FAQ section: the revision summary, Words to know, Common
+  mix-ups, and Test yourself already do those jobs. Never repeat in the body what a table or
+  diagram already shows.
 - The header and footer navigation tables are identical. Never use a `>` blockquote for the header.
 - First lesson: "Start of course" in Previous. Last lesson: "End of course" in Next.
 
 ---
 
-## 6. FAQ rules
+## 6. Follow-up questions
 
-- Format: `**Q1. Question?**` in bold, with the answer on the next line. Number in order, no gaps.
-- 10-13 questions following the lesson's order. Answers are 1-3 plain sentences that stand alone.
-- End with 3 "(Real world)" questions framed as real scenarios:
-  "A team lead asks... How do you answer?"
-- Word each question the way a beginner would ask it out loud:
-  - Asking about a term? Put it in quotes: *What does "idempotent" mean?*
-  - Name the thing. Never a vague "it."
-  - One thing per question, everyday words, no idioms, no jargon except the term asked about.
-- Read every question on its own, out of context. If it could be misread, rewrite it.
-
-When I ask a follow-up question, answer it in chat first. If I want it added, add it to the
-right section plus matching FAQ, mix-up, and test-yourself entries.
+When I ask a follow-up question, answer it in chat first. If I want it added, put the answer in
+the section it belongs to. Add a Common mix-ups row or a Test yourself question only if the
+follow-up came from a real confusion.
 
 ---
 

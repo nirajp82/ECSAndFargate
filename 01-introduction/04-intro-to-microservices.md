@@ -23,26 +23,10 @@
 | [Test yourself](#test-yourself) | Four quiz questions |
 | [Practical notes](#practical-notes) | Real-world advice |
 | [My notes / practice](#my-notes--practice) | Hands-on tasks |
-| [FAQ](#faq) | Questions and answers |
 
 ---
 
 ### Revision summary
-
-```mermaid
-flowchart LR
-    subgraph BUILD["How you build the application"]
-        MONO["Monolith<br/>one big program"] -->|"split into"| MS["Microservices<br/>small programs that<br/>talk through APIs"]
-    end
-    subgraph AWS["How AWS runs it"]
-        CT["Containers<br/>one package per service"] --> ECS["Amazon ECS and Fargate<br/>run the containers"]
-    end
-    MS -->|"each one is packaged as a"| CT
-    classDef now fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    classDef next fill:#3d444d,stroke:#8b949e,color:#ffffff
-    class MONO,MS now
-    class CT,ECS next
-```
 
 **Why it matters:** ECS and Fargate run containers, and a container works best when it holds one small program. Microservices are how you split an application into those small programs.
 
@@ -136,23 +120,6 @@ A company has a **customer service application** that support agents use all day
 
 A monolith is like a combination washer-dryer. When the dryer breaks, you often lose the washer too, because they share one machine.
 
-```mermaid
-flowchart TB
-    subgraph SERVER["One server"]
-        subgraph APP["Customer service application (one program)"]
-            WEB["Web interface"]
-            CRM["CRM tool"]
-            REP["Reporting engine"]
-            DBA["Database code"]
-        end
-        DB[("Database")]
-    end
-    AGENT["Support agent's browser"] --> WEB
-    APP --> DB
-    classDef box fill:#9a6700,stroke:#d29922,color:#ffffff
-    class WEB,CRM,REP,DBA box
-```
-
 #### Why it causes problems
 
 | Drawback | What it means in the customer service app |
@@ -161,8 +128,6 @@ flowchart TB
 | Scaling issues | The CRM is slow. To speed it up, you must run a second copy of the *whole* application, including reports nobody needs more of. |
 | Deployment challenges | A developer fixes one typo in the CRM screen. The team must rebuild, retest, and redeploy everything. |
 | Debugging complexity | An error could come from any of the four parts, all mixed together. |
-
-> **Remember this:** In a monolith, everything lives together, so everything breaks, scales, and ships together.
 
 ---
 
@@ -206,8 +171,6 @@ The CRM service answers in JSON, a common text format for data:
 
 The web interface does not know how the CRM service found that answer. It relies only on the agreed request and answer shape, and that agreement is the API. Because the services exchange only HTTP and JSON, each can use its own language. The CRM could be a .NET web API like my `MyWebApi` sample app, and the reporting service could be Python like my `Python_App`.
 
-> **Remember this:** A microservice does one job and talks to the others only through its API.
-
 ---
 
 ### 3. The benefits of microservices
@@ -223,18 +186,6 @@ The benefits of microservices all come from one fact: each service runs, scales,
 | Agility | Small teams build and release in parallel. | The CRM team releases without waiting for the reports team. |
 | Reusable code | A service built for one job can serve other apps too. | The sales app reuses the CRM service. |
 
-```mermaid
-flowchart LR
-    AGENT["Support agent"] --> WEB["Web interface<br/>working"]
-    WEB --> CRM["CRM service<br/>working"]
-    WEB -.->|"request fails"| REP["Reporting service<br/>DOWN"]
-    CRM --> DB[("Customer data<br/>working")]
-    classDef ok fill:#1a7f37,stroke:#3fb950,color:#ffffff
-    classDef bad fill:#cf222e,stroke:#ff7b72,color:#ffffff
-    class WEB,CRM,DB ok
-    class REP bad
-```
-
 Resilience works only if the web interface copes with a failed call. For example, it shows "Reports are unavailable right now" instead of an error page. Amazon ECS handles the scaling for you: you set how many copies of each service should run.
 
 #### Releasing a new version: deployment strategies
@@ -249,8 +200,6 @@ A deployment strategy is the plan for moving requests from version 1 of one serv
 | Linear | Requests move in equal steps over time, such as 10% more every few minutes. | You want a slow, steady move, with time to watch each step. |
 
 The canary name comes from coal miners, who carried a canary to warn them of bad air. Version 2 plays the canary: if it has a bug, only a few users see it.
-
-> **Remember this:** Rolling swaps copies a few at a time. Blue/green switches everything at once. Canary tests on a few users first. Linear moves in equal steps.
 
 ---
 
@@ -268,8 +217,6 @@ The costs of microservices are the extra work that comes from running many progr
 #### Why each service should own its data
 
 A shared database ties the services back together. For example, the reporting team renames a column in a shared table, and the CRM service breaks even though nobody touched its code. AWS says "each component of a microservices-based application maintains its own data" ([Distributed data management](https://docs.aws.amazon.com/whitepapers/latest/microservices-on-aws/distributed-data-management.html)). Other services ask for that data through the API. The trade-off is *eventual consistency*: data can be briefly out of date between services.
-
-> **Remember this:** Microservices trade one big problem (a tangled program) for many small ones (a network of programs). Make that trade only when you need it.
 
 ---
 
@@ -406,49 +353,6 @@ These tasks run only on your own computer with Docker Desktop. They do not use A
   # down stops and removes the containers and the network; -v also removes the db-data volume
   docker compose -f docker-compose.images.yml down -v
   ```
-
----
-
-## FAQ
-
-**Q1. What is a "monolithic application"?**
-A monolithic application is one big program that holds every feature. All its parts are built, deployed, and run together as a single piece.
-
-**Q2. What is a "microservice"?**
-A microservice is a small program that does one job, such as managing customer records. Several microservices work together to make one application.
-
-**Q3. What does "API" mean?**
-An API is an agreed list of requests one program can send to another, and the answers it will get back. Microservices usually send these requests over HTTP and get answers in JSON.
-
-**Q4. Can two microservices in the same application use different programming languages?**
-Yes. They only need to follow the same API, so one can be written in .NET and another in Python.
-
-**Q5. What happens to the whole application when one microservice crashes?**
-Only the feature that the crashed service provides stops working. The other services keep running, as long as they handle the failed call sensibly.
-
-**Q6. What does "horizontal scaling" mean?**
-Horizontal scaling means handling more work by running more copies of a program. Vertical scaling instead moves one copy to a bigger machine.
-
-**Q7. What is a "canary deployment"?**
-A canary deployment sends a small share of requests, such as 10%, to the new version of a service first. If the new version works, all remaining requests move to it and the old version is stopped.
-
-**Q8. What are the downsides of microservices?**
-Calls between services go over the network, so they are slower and can fail. Debugging is harder, and you have more programs to deploy, monitor, and secure.
-
-**Q9. Should all microservices in an application share one database?**
-No. AWS recommends that each microservice keeps its own data and shares it through its API, because a shared database ties the services back together.
-
-**Q10. Where do microservices run on AWS?**
-They run as containers on Amazon ECS, or as functions on AWS Lambda.
-
-**Q11. (Real world) A team lead asks you to split a two-week-old internal tool into eight microservices. How do you answer?**
-Suggest keeping it as a monolith for now. The tool is small and still changing, so microservices would add cost and complexity without a clear gain. Split out a service later if one part needs to scale or change on its own.
-
-**Q12. (Real world) Your company's checkout page goes down every time the product-recommendation feature has a bug. What do you propose?**
-Move recommendations into its own microservice, and make the checkout page show no recommendations when that service fails. Then a recommendation bug can no longer stop customers from paying.
-
-**Q13. (Real world) A manager says, "We moved to microservices, so the AWS bill must go down." How do you answer?**
-Not automatically. Microservices only save money if each service is scaled down when it is quiet. Many small services each have a minimum cost, so the bill can go up if nobody manages scaling.
 
 ---
 
