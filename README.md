@@ -10,14 +10,20 @@ These are my plain-English notes for each lesson. `CLAUDE.md` holds the rules fo
 
 | # | Section | Status |
 |:---:|:---|:---:|
-| | (paste the Udemy curriculum to fill this in) | |
+| 1 | Introduction | In progress |
+
+(The section name "Introduction" is a placeholder until the full Udemy curriculum is pasted in.)
 
 ---
 
 ### Lessons
 
-(One table per section, built from the Udemy curriculum.)
+#### Section 1: Introduction
 
 | # | Lesson | Notes | Status |
 |:---:|:---|:---|:---:|
-| | | | |
+| 1 | (not written yet) | | |
+| 2 | (not written yet) | | |
+| 3 | (not written yet) | | |
+| 4 | Intro to Microservices | [04-intro-to-microservices.md](01-introduction/04-intro-to-microservices.md) | Done |
+| 5 | Intro to Containers | [05-intro-to-containers.md](01-introduction/05-intro-to-containers.md) | Done |
