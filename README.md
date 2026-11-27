@@ -43,3 +43,4 @@ These are my plain-English notes for each lesson. `CLAUDE.md` holds the rules fo
 | # | Lesson | Notes | Status |
 |:---:|:---|:---|:---:|
 | 9 | Configure VPC and Networking for ECS with CloudFormation | [09-configure-vpc-and-networking.md](03-ecs-cluster-with-ec2/09-configure-vpc-and-networking.md) | Done |
+| 10 | Demo: Create an ECS Cluster | [10-create-an-ecs-cluster.md](03-ecs-cluster-with-ec2/10-create-an-ecs-cluster.md) | Done |

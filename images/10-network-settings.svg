@@ -1,0 +1,64 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='640' viewBox='0 0 1000 640' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<rect width='1000' height='640' rx='10' fill='#f2f3f3' stroke='#d5dbdb'/>
+<rect width='1000' height='40' rx='10' fill='#232f3e'/>
+<rect y='30' width='1000' height='10' fill='#232f3e'/>
+<text x='20' y='26' fill='#ffffff' font-size='15'>Create cluster  &gt;  Network settings for Amazon EC2 instances</text>
+<rect x='20' y='60' width='620' height='560' rx='8' fill='#ffffff' stroke='#d5dbdb'/>
+<text x='36' y='88' font-size='17' fill='#16191f' font-weight='bold' text-anchor='start'>Network settings for Amazon EC2 instances</text>
+<text x='40' y='115' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>VPC</text>
+<rect x='40' y='123' width='330' height='30' rx='4' fill='#ffffff' stroke='#ec7211' stroke-width='2.5'/>
+<text x='50' y='143' font-size='14' fill='#16191f' font-weight='normal' text-anchor='start'>ECSDemo  (10.0.0.0/16)</text>
+<text x='40' y='185' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Subnets</text>
+<rect x='40' y='195' width='230' height='30' rx='15' fill='#fff4e8' stroke='#ec7211'/>
+<text x='54' y='215' font-size='12' fill='#16191f' font-weight='normal' text-anchor='start'>PrivateSubnet1  10.0.2.0/24  AZ 1</text>
+<rect x='290' y='195' width='230' height='30' rx='15' fill='#fff4e8' stroke='#ec7211'/>
+<text x='304' y='215' font-size='12' fill='#16191f' font-weight='normal' text-anchor='start'>PrivateSubnet2  10.0.3.0/24  AZ 2</text>
+<text x='40' y='250' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Security group</text>
+<circle cx='48' cy='273' r='8' fill='#ffffff' stroke='#ec7211' stroke-width='2'/>
+<circle cx='48' cy='273' r='4' fill='#ec7211'/>
+<text x='64' y='278' font-size='14' fill='#16191f' font-weight='bold' text-anchor='start'>Create a new security group</text>
+<text x='64' y='300' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Name and description</text>
+<rect x='64' y='308' width='260' height='30' rx='4' fill='#ffffff' stroke='#ec7211' stroke-width='2.5'/>
+<text x='74' y='328' font-size='14' fill='#16191f' font-weight='normal' text-anchor='start'>ECSDemoSG</text>
+<text x='64' y='375' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Inbound rules</text>
+<rect x='64' y='385' width='540' height='96' rx='4' fill='#ffffff' stroke='#d5dbdb'/>
+<text x='80' y='407' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Type</text>
+<text x='180' y='407' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Port</text>
+<text x='260' y='407' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Source</text>
+<text x='80' y='435' font-size='13' fill='#16191f' font-weight='normal' text-anchor='start'>SSH</text>
+<text x='180' y='435' font-size='13' fill='#16191f' font-weight='normal' text-anchor='start'>22</text>
+<text x='260' y='435' font-size='13' fill='#16191f' font-weight='normal' text-anchor='start'>Anywhere (0.0.0.0/0, ::/0)</text>
+<text x='80' y='463' font-size='13' fill='#16191f' font-weight='normal' text-anchor='start'>HTTP</text>
+<text x='180' y='463' font-size='13' fill='#16191f' font-weight='normal' text-anchor='start'>80</text>
+<text x='260' y='463' font-size='13' fill='#16191f' font-weight='normal' text-anchor='start'>Anywhere (0.0.0.0/0, ::/0)</text>
+<text x='40' y='520' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Auto-assign public IP</text>
+<circle cx='48' cy='543' r='8' fill='#ffffff' stroke='#ec7211' stroke-width='2'/>
+<circle cx='48' cy='543' r='4' fill='#ec7211'/>
+<text x='64' y='548' font-size='14' fill='#16191f' font-weight='bold' text-anchor='start'>Use subnet setting</text>
+<text x='64' y='566' font-size='12' fill='#5f6b7a' font-weight='normal' text-anchor='start'>Private subnets give no public IP, so the hosts get none.</text>
+<circle cx='48' cy='590' r='8' fill='#ffffff' stroke='#8c8c94' stroke-width='2'/>
+<text x='64' y='595' font-size='14' fill='#5f6b7a' font-weight='normal' text-anchor='start'>Turn on</text>
+<rect x='680' y='110' width='290' height='43' rx='8' fill='#e9f2fd' stroke='#0972d3'/>
+<circle cx='680' cy='110' r='13' fill='#0972d3'/>
+<text x='680' y='115' font-size='14' fill='#ffffff' font-weight='bold' text-anchor='middle'>1</text>
+<text x='694' y='136' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>The VPC built in Lesson 9.</text>
+<rect x='680' y='180' width='290' height='81' rx='8' fill='#e9f2fd' stroke='#0972d3'/>
+<circle cx='680' cy='180' r='13' fill='#0972d3'/>
+<text x='680' y='185' font-size='14' fill='#ffffff' font-weight='bold' text-anchor='middle'>2</text>
+<text x='694' y='206' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>Both private subnets: hosts are</text>
+<text x='694' y='225' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>hidden from the internet and</text>
+<text x='694' y='244' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>spread over two AZs.</text>
+<rect x='680' y='300' width='290' height='100' rx='8' fill='#e9f2fd' stroke='#0972d3'/>
+<circle cx='680' cy='300' r='13' fill='#0972d3'/>
+<text x='680' y='305' font-size='14' fill='#ffffff' font-weight='bold' text-anchor='middle'>3</text>
+<text x='694' y='326' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>A security group is a firewall</text>
+<text x='694' y='345' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>on each host. Anywhere is for</text>
+<text x='694' y='364' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>testing only. Later, HTTP comes</text>
+<text x='694' y='383' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>only from the load balancer.</text>
+<rect x='680' y='510' width='290' height='81' rx='8' fill='#e9f2fd' stroke='#0972d3'/>
+<circle cx='680' cy='510' r='13' fill='#0972d3'/>
+<text x='680' y='515' font-size='14' fill='#ffffff' font-weight='bold' text-anchor='middle'>4</text>
+<text x='694' y='536' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>No public IPs. The hosts reach</text>
+<text x='694' y='555' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>ECS and ECR through the</text>
+<text x='694' y='574' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>NAT gateway.</text>
+</svg>

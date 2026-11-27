@@ -1,0 +1,37 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='430' viewBox='0 0 1000 430' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<rect width='1000' height='430' rx='10' fill='#f2f3f3' stroke='#d5dbdb'/>
+<rect width='1000' height='40' rx='10' fill='#232f3e'/>
+<rect y='30' width='1000' height='10' fill='#232f3e'/>
+<text x='20' y='26' fill='#ffffff' font-size='15'>Amazon ECS  &gt;  Clusters  &gt;  Create cluster</text>
+<rect x='20' y='60' width='620' height='130' rx='8' fill='#ffffff' stroke='#d5dbdb'/>
+<text x='36' y='88' font-size='17' fill='#16191f' font-weight='bold' text-anchor='start'>Cluster configuration</text>
+<text x='40' y='118' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Cluster name</text>
+<rect x='40' y='126' width='300' height='30' rx='4' fill='#ffffff' stroke='#ec7211' stroke-width='2.5'/>
+<text x='50' y='146' font-size='14' fill='#16191f' font-weight='normal' text-anchor='start'>ECSDemo</text>
+<text x='40' y='172' font-size='12' fill='#5f6b7a' font-weight='normal' text-anchor='start'>Up to 255 letters, numbers, and hyphens. Unique in the Region.</text>
+<rect x='20' y='205' width='620' height='205' rx='8' fill='#ffffff' stroke='#d5dbdb'/>
+<text x='36' y='233' font-size='17' fill='#16191f' font-weight='bold' text-anchor='start'>Infrastructure</text>
+<circle cx='48' cy='250' r='8' fill='#ffffff' stroke='#8c8c94' stroke-width='2'/>
+<text x='64' y='255' font-size='14' fill='#5f6b7a' font-weight='normal' text-anchor='start'>Fargate only</text>
+<text x='64' y='273' font-size='12' fill='#5f6b7a' font-weight='normal' text-anchor='start'>Serverless: AWS runs the servers. No EC2 instances are created.</text>
+<circle cx='48' cy='300' r='8' fill='#ffffff' stroke='#ec7211' stroke-width='2'/>
+<circle cx='48' cy='300' r='4' fill='#ec7211'/>
+<text x='64' y='305' font-size='14' fill='#16191f' font-weight='bold' text-anchor='start'>Fargate and Self-managed instances</text>
+<text x='64' y='323' font-size='12' fill='#5f6b7a' font-weight='normal' text-anchor='start'>Adds an Auto Scaling group of EC2 instances you own and pay for.</text>
+<text x='64' y='360' font-size='12' fill='#5f6b7a' font-weight='normal' text-anchor='start'>Fargate stays available in every cluster. You add EC2 capacity on top of it.</text>
+<text x='64' y='380' font-size='12' fill='#5f6b7a' font-weight='normal' text-anchor='start'>(Newer consoles may list more options, such as Managed Instances.)</text>
+<rect x='680' y='110' width='290' height='100' rx='8' fill='#e9f2fd' stroke='#0972d3'/>
+<circle cx='680' cy='110' r='13' fill='#0972d3'/>
+<text x='680' y='115' font-size='14' fill='#ffffff' font-weight='bold' text-anchor='middle'>1</text>
+<text x='694' y='136' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>Name the cluster.</text>
+<text x='694' y='155' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>The name appears in the console,</text>
+<text x='694' y='174' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>CLI commands, and the hosts'</text>
+<text x='694' y='193' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>config file /etc/ecs/ecs.config.</text>
+<rect x='680' y='270' width='290' height='100' rx='8' fill='#e9f2fd' stroke='#0972d3'/>
+<circle cx='680' cy='270' r='13' fill='#0972d3'/>
+<text x='680' y='275' font-size='14' fill='#ffffff' font-weight='bold' text-anchor='middle'>2</text>
+<text x='694' y='296' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>Pick the EC2 option.</text>
+<text x='694' y='315' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>ECS then creates EC2 container</text>
+<text x='694' y='334' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>hosts for you, using an</text>
+<text x='694' y='353' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>Auto Scaling group.</text>
+</svg>

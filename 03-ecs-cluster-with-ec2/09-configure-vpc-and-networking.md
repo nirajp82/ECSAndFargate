@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 8: EC2 Container Hosts](../02-ecs/08-ec2-container-hosts.md) | [Course index](../README.md) | Lesson 10 (notes not written yet) |
+| [← Lesson 8: EC2 Container Hosts](../02-ecs/08-ec2-container-hosts.md) | [Course index](../README.md) | [Lesson 10: Create an ECS Cluster →](10-create-an-ecs-cluster.md) |
 
 ---
 
@@ -420,4 +420,4 @@ These tasks need the AWS CLI on your laptop, signed in to your own AWS account.
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 8: EC2 Container Hosts](../02-ecs/08-ec2-container-hosts.md) | [Course index](../README.md) | Lesson 10 (notes not written yet) |
+| [← Lesson 8: EC2 Container Hosts](../02-ecs/08-ec2-container-hosts.md) | [Course index](../README.md) | [Lesson 10: Create an ECS Cluster →](10-create-an-ecs-cluster.md) |

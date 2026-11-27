@@ -1,0 +1,76 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='720' viewBox='0 0 1000 720' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<rect width='1000' height='720' rx='10' fill='#f2f3f3' stroke='#d5dbdb'/>
+<rect width='1000' height='40' rx='10' fill='#232f3e'/>
+<rect y='30' width='1000' height='10' fill='#232f3e'/>
+<text x='20' y='26' fill='#ffffff' font-size='15'>Create cluster  &gt;  Infrastructure  &gt;  Fargate and Self-managed instances</text>
+<rect x='20' y='60' width='620' height='640' rx='8' fill='#ffffff' stroke='#d5dbdb'/>
+<text x='36' y='88' font-size='17' fill='#16191f' font-weight='bold' text-anchor='start'>Auto Scaling group (ASG)</text>
+<text x='40' y='115' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Auto Scaling group</text>
+<rect x='40' y='123' width='300' height='30' rx='4' fill='#ffffff' stroke='#ec7211' stroke-width='2.5'/>
+<text x='50' y='143' font-size='14' fill='#16191f' font-weight='normal' text-anchor='start'>Create new group</text>
+<text x='40' y='169' font-size='12' fill='#5f6b7a' font-weight='normal' text-anchor='start'>Or pick your own group. Its instances must run the ECS agent.</text>
+<text x='40' y='200' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Provisioning model</text>
+<circle cx='48' cy='223' r='8' fill='#ffffff' stroke='#ec7211' stroke-width='2'/>
+<circle cx='48' cy='223' r='4' fill='#ec7211'/>
+<text x='64' y='228' font-size='14' fill='#16191f' font-weight='bold' text-anchor='start'>On-demand</text>
+<text x='64' y='246' font-size='12' fill='#5f6b7a' font-weight='normal' text-anchor='start'>Normal price. AWS never takes the instance back.</text>
+<circle cx='338' cy='223' r='8' fill='#ffffff' stroke='#8c8c94' stroke-width='2'/>
+<text x='354' y='228' font-size='14' fill='#5f6b7a' font-weight='normal' text-anchor='start'>Spot</text>
+<text x='354' y='246' font-size='12' fill='#5f6b7a' font-weight='normal' text-anchor='start'>Big discount. AWS can reclaim it</text>
+<text x='354' y='264' font-size='12' fill='#5f6b7a' font-weight='normal' text-anchor='start'>with a two-minute warning.</text>
+<text x='40' y='295' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Container instance AMI</text>
+<rect x='40' y='303' width='330' height='30' rx='4' fill='#ffffff' stroke='#ec7211' stroke-width='2.5'/>
+<text x='50' y='323' font-size='14' fill='#16191f' font-weight='normal' text-anchor='start'>Amazon Linux 2023 (ECS-optimized)</text>
+<text x='40' y='360' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>EC2 instance type</text>
+<rect x='40' y='368' width='330' height='30' rx='4' fill='#ffffff' stroke='#ec7211' stroke-width='2.5'/>
+<text x='50' y='388' font-size='14' fill='#16191f' font-weight='normal' text-anchor='start'>t3.large   2 vCPU, 8 GiB memory</text>
+<text x='40' y='425' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>EC2 instance role</text>
+<rect x='40' y='433' width='330' height='30' rx='4' fill='#ffffff' stroke='#ec7211' stroke-width='2.5'/>
+<text x='50' y='453' font-size='14' fill='#16191f' font-weight='normal' text-anchor='start'>ecsInstanceRole</text>
+<text x='40' y='479' font-size='12' fill='#5f6b7a' font-weight='normal' text-anchor='start'>Lets the ECS agent talk to ECS and pull images from ECR.</text>
+<text x='40' y='510' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Desired capacity</text>
+<text x='40' y='530' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Minimum</text>
+<rect x='40' y='538' width='120' height='30' rx='4' fill='#ffffff' stroke='#ec7211' stroke-width='2.5'/>
+<text x='50' y='558' font-size='14' fill='#16191f' font-weight='normal' text-anchor='start'>2</text>
+<text x='190' y='530' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Maximum</text>
+<rect x='190' y='538' width='120' height='30' rx='4' fill='#ffffff' stroke='#ec7211' stroke-width='2.5'/>
+<text x='200' y='558' font-size='14' fill='#16191f' font-weight='normal' text-anchor='start'>5</text>
+<text x='40' y='595' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>SSH key pair</text>
+<rect x='40' y='603' width='200' height='30' rx='4' fill='#ffffff' stroke='#ec7211' stroke-width='2.5'/>
+<text x='50' y='623' font-size='14' fill='#16191f' font-weight='normal' text-anchor='start'>my-ecs-key</text>
+<text x='270' y='595' font-size='13' fill='#16191f' font-weight='bold' text-anchor='start'>Root EBS volume size (GiB)</text>
+<rect x='270' y='603' width='200' height='30' rx='4' fill='#ffffff' stroke='#ec7211' stroke-width='2.5'/>
+<text x='280' y='623' font-size='14' fill='#16191f' font-weight='normal' text-anchor='start'>30</text>
+<rect x='680' y='100' width='290' height='81' rx='8' fill='#e9f2fd' stroke='#0972d3'/>
+<circle cx='680' cy='100' r='13' fill='#0972d3'/>
+<text x='680' y='105' font-size='14' fill='#ffffff' font-weight='bold' text-anchor='middle'>1</text>
+<text x='694' y='126' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>Let ECS build the group.</text>
+<text x='694' y='145' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>It installs the ECS agent and</text>
+<text x='694' y='164' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>joins each host to the cluster.</text>
+<rect x='680' y='205' width='290' height='62' rx='8' fill='#e9f2fd' stroke='#0972d3'/>
+<circle cx='680' cy='205' r='13' fill='#0972d3'/>
+<text x='680' y='210' font-size='14' fill='#ffffff' font-weight='bold' text-anchor='middle'>2</text>
+<text x='694' y='231' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>On-demand for steady work.</text>
+<text x='694' y='250' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>Spot for work that can restart.</text>
+<rect x='680' y='300' width='290' height='100' rx='8' fill='#e9f2fd' stroke='#0972d3'/>
+<circle cx='680' cy='300' r='13' fill='#0972d3'/>
+<text x='680' y='305' font-size='14' fill='#ffffff' font-weight='bold' text-anchor='middle'>3</text>
+<text x='694' y='326' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>The AMI is the disk image each</text>
+<text x='694' y='345' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>host starts from. ECS-optimized</text>
+<text x='694' y='364' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>means Docker and the agent are</text>
+<text x='694' y='383' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>already installed.</text>
+<rect x='680' y='430' width='290' height='100' rx='8' fill='#e9f2fd' stroke='#0972d3'/>
+<circle cx='680' cy='430' r='13' fill='#0972d3'/>
+<text x='680' y='435' font-size='14' fill='#ffffff' font-weight='bold' text-anchor='middle'>4</text>
+<text x='694' y='456' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>Bigger type = more containers</text>
+<text x='694' y='475' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>per host, but a higher bill.</text>
+<text x='694' y='494' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>t3.micro or t3.medium is fine</text>
+<text x='694' y='513' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>for practice.</text>
+<rect x='680' y='545' width='290' height='100' rx='8' fill='#e9f2fd' stroke='#0972d3'/>
+<circle cx='680' cy='545' r='13' fill='#0972d3'/>
+<text x='680' y='550' font-size='14' fill='#ffffff' font-weight='bold' text-anchor='middle'>5</text>
+<text x='694' y='571' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>Minimum 2: one host in each</text>
+<text x='694' y='590' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>Availability Zone, always on.</text>
+<text x='694' y='609' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>Minimum 0 saves money, but the</text>
+<text x='694' y='628' font-size='13' fill='#0b3a6e' font-weight='normal' text-anchor='start'>first task waits for a new host.</text>
+</svg>

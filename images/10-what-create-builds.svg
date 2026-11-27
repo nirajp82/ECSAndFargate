@@ -1,0 +1,59 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='560' viewBox='0 0 1000 560' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<rect width='1000' height='560' rx='10' fill='#f2f3f3' stroke='#d5dbdb'/>
+<rect width='1000' height='40' rx='10' fill='#232f3e'/>
+<rect y='30' width='1000' height='10' fill='#232f3e'/>
+<text x='20' y='26' fill='#ffffff' font-size='15'>What Create builds (AWS runs a CloudFormation stack for you)</text>
+<rect x='20' y='60' width='960' height='480' rx='10' fill='#ffffff' stroke='#8c8c94' stroke-dasharray='6 4'/>
+<text x='36' y='84' font-size='14' fill='#16191f' font-weight='bold' text-anchor='start'>AWS account  &gt;  Region us-west-2 (Oregon)</text>
+<rect x='40' y='100' width='280' height='160' rx='8' fill='#fff4e8' stroke='#ec7211' stroke-width='2'/>
+<text x='56' y='126' font-size='15' fill='#16191f' font-weight='bold' text-anchor='start'>Amazon ECS cluster: ECSDemo</text>
+<text x='56' y='152' font-size='12' fill='#16191f' font-weight='normal' text-anchor='start'>Capacity provider: the Auto Scaling group</text>
+<text x='56' y='172' font-size='12' fill='#16191f' font-weight='normal' text-anchor='start'>Also usable: FARGATE, FARGATE_SPOT</text>
+<text x='56' y='200' font-size='12' fill='#16191f' font-weight='normal' text-anchor='start'>Registered container instances: 2</text>
+<text x='56' y='228' font-size='12' fill='#5f6b7a' font-weight='normal' text-anchor='start'>Holds no servers itself. It is the</text>
+<text x='56' y='246' font-size='12' fill='#5f6b7a' font-weight='normal' text-anchor='start'>group that tasks are placed into.</text>
+<rect x='40' y='285' width='280' height='110' rx='8' fill='#f2f8f0' stroke='#037f0c' stroke-width='2'/>
+<text x='56' y='311' font-size='15' fill='#16191f' font-weight='bold' text-anchor='start'>EC2 launch template</text>
+<text x='56' y='335' font-size='12' fill='#16191f' font-weight='normal' text-anchor='start'>AMI, t3.large, role, key pair,</text>
+<text x='56' y='353' font-size='12' fill='#16191f' font-weight='normal' text-anchor='start'>30 GiB disk, security group, and</text>
+<text x='56' y='371' font-size='12' fill='#16191f' font-weight='normal' text-anchor='start'>ECS_CLUSTER=ECSDemo in user data</text>
+<rect x='40' y='415' width='280' height='105' rx='8' fill='#f2f8f0' stroke='#037f0c' stroke-width='2'/>
+<text x='56' y='441' font-size='15' fill='#16191f' font-weight='bold' text-anchor='start'>EC2 Auto Scaling group</text>
+<text x='56' y='465' font-size='12' fill='#16191f' font-weight='normal' text-anchor='start'>Minimum 2, maximum 5</text>
+<text x='56' y='483' font-size='12' fill='#16191f' font-weight='normal' text-anchor='start'>Starts hosts from the template and</text>
+<text x='56' y='501' font-size='12' fill='#16191f' font-weight='normal' text-anchor='start'>replaces any host that fails</text>
+<rect x='360' y='100' width='600' height='420' rx='10' fill='#f7f7f7' stroke='#0972d3' stroke-width='2'/>
+<text x='376' y='126' font-size='15' fill='#0972d3' font-weight='bold' text-anchor='start'>VPC ECSDemo  10.0.0.0/16</text>
+<rect x='380' y='145' width='270' height='355' rx='8' fill='#ffffff' stroke='#8c8c94' stroke-dasharray='4 3'/>
+<text x='394' y='168' font-size='13' fill='#5f6b7a' font-weight='bold' text-anchor='start'>Availability Zone 1</text>
+<rect x='392' y='182' width='246' height='300' rx='6' fill='#eef0f2' stroke='#5f6b7a'/>
+<text x='404' y='204' font-size='12' fill='#16191f' font-weight='bold' text-anchor='start'>PrivateSubnet1  10.0.2.0/24</text>
+<rect x='406' y='222' width='218' height='240' rx='6' fill='#ffffff' stroke='#ec7211' stroke-width='2' stroke-dasharray='8 4'/>
+<text x='418' y='242' font-size='11' fill='#ec7211' font-weight='bold' text-anchor='start'>Security group ECSDemoSG</text>
+<rect x='420' y='256' width='190' height='190' rx='6' fill='#fff4e8' stroke='#ec7211'/>
+<text x='432' y='280' font-size='14' fill='#16191f' font-weight='bold' text-anchor='start'>EC2 container host</text>
+<text x='432' y='302' font-size='11' fill='#16191f' font-weight='normal' text-anchor='start'>t3.large, Amazon Linux 2023</text>
+<text x='432' y='320' font-size='11' fill='#16191f' font-weight='normal' text-anchor='start'>Private IP only</text>
+<rect x='432' y='334' width='166' height='22' rx='4' fill='#ffffff' stroke='#d5dbdb'/>
+<text x='442' y='350' font-size='11' fill='#16191f' font-weight='normal' text-anchor='start'>Docker</text>
+<rect x='432' y='360' width='166' height='22' rx='4' fill='#ffffff' stroke='#d5dbdb'/>
+<text x='442' y='376' font-size='11' fill='#16191f' font-weight='normal' text-anchor='start'>ECS agent</text>
+<text x='442' y='402' font-size='11' fill='#5f6b7a' font-weight='normal' text-anchor='start'>(tasks arrive in</text>
+<text x='442' y='428' font-size='11' fill='#5f6b7a' font-weight='normal' text-anchor='start'>a later lesson)</text>
+<rect x='670' y='145' width='270' height='355' rx='8' fill='#ffffff' stroke='#8c8c94' stroke-dasharray='4 3'/>
+<text x='684' y='168' font-size='13' fill='#5f6b7a' font-weight='bold' text-anchor='start'>Availability Zone 2</text>
+<rect x='682' y='182' width='246' height='300' rx='6' fill='#eef0f2' stroke='#5f6b7a'/>
+<text x='694' y='204' font-size='12' fill='#16191f' font-weight='bold' text-anchor='start'>PrivateSubnet2  10.0.3.0/24</text>
+<rect x='696' y='222' width='218' height='240' rx='6' fill='#ffffff' stroke='#ec7211' stroke-width='2' stroke-dasharray='8 4'/>
+<text x='708' y='242' font-size='11' fill='#ec7211' font-weight='bold' text-anchor='start'>Security group ECSDemoSG</text>
+<rect x='710' y='256' width='190' height='190' rx='6' fill='#fff4e8' stroke='#ec7211'/>
+<text x='722' y='280' font-size='14' fill='#16191f' font-weight='bold' text-anchor='start'>EC2 container host</text>
+<text x='722' y='302' font-size='11' fill='#16191f' font-weight='normal' text-anchor='start'>t3.large, Amazon Linux 2023</text>
+<text x='722' y='320' font-size='11' fill='#16191f' font-weight='normal' text-anchor='start'>Private IP only</text>
+<rect x='722' y='334' width='166' height='22' rx='4' fill='#ffffff' stroke='#d5dbdb'/>
+<text x='732' y='350' font-size='11' fill='#16191f' font-weight='normal' text-anchor='start'>Docker</text>
+<rect x='722' y='360' width='166' height='22' rx='4' fill='#ffffff' stroke='#d5dbdb'/>
+<text x='732' y='376' font-size='11' fill='#16191f' font-weight='normal' text-anchor='start'>ECS agent</text>
+<text x='732' y='402' font-size='11' fill='#5f6b7a' font-weight='normal' text-anchor='start'>(tasks arrive in</text>
+<text x='732' y='428' font-size='11' fill='#5f6b7a' font-weight='normal' text-anchor='start'>a later lesson)</text>
+</svg>
