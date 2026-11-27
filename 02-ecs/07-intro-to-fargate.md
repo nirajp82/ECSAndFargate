@@ -123,7 +123,7 @@ A *capacity provider strategy* is the rule that says how many of a service's tas
 | `base` | A fixed number of tasks that always go to one provider first. Only one provider can have a base. | `base` 2 on `FARGATE`: the first 2 tasks always run at full price, so they are never interrupted. |
 | `weight` | How the tasks after the base are shared out, as a ratio. A provider with weight 0 gets none. | Weight 1 on each provider: the remaining tasks split half and half. |
 
-Worked example: a service runs 10 tasks with `base` 2 on `FARGATE` and weight 1 on each provider. The first 2 tasks go to `FARGATE`. The other 8 split 4 and 4. In total, 6 tasks run on `FARGATE` and 4 run on `FARGATE_SPOT`. If AWS takes all the Spot capacity back, 6 tasks keep running.
+Worked example: an ECS service keeps 10 tasks running, which means 10 running copies of the app. Each task here holds one container, so that is 10 containers. The strategy sets `base` 2 on `FARGATE` and weight 1 on each provider. The first 2 tasks go to `FARGATE`. The other 8 split 4 and 4. In total, 6 tasks run on `FARGATE` and 4 run on `FARGATE_SPOT`. If AWS takes all the Spot capacity back, 6 tasks keep running.
 
 One strategy can use Fargate providers or EC2 providers, never both. So one service runs on Fargate or on EC2, not on a mix.
 
@@ -376,11 +376,18 @@ A strategy uses two numbers per provider:
 | `base` | How many tasks run on this provider first, before weights apply. Only one provider in a strategy can have a base. | 0 to 100,000. Default 0. |
 | `weight` | The share of the remaining tasks this provider gets, relative to the others. | 0 to 1,000. A provider with weight 0 gets no tasks. |
 
-Worked example: on a busy day MyWebApi scales to 10 copies, with `base` 2 on `FARGATE` and weight 1 on each provider.
+Worked example: on a busy day, the MyWebApi ECS service runs 10 tasks. An *ECS service* is the ECS setting that keeps a chosen number of tasks running and replaces any that stop. Each MyWebApi task holds exactly one container, so 10 tasks means 10 MyWebApi containers running at once.
+
+| If each task holds... | 10 tasks means... |
+|:---|:---|
+| 1 container (MyWebApi on its own) | 10 containers |
+| 2 containers (MyWebApi plus a small helper container, such as a log shipper) | 20 containers |
+
+A task is always placed whole, so both containers of one task run on the same provider. The strategy below sets `base` 2 on `FARGATE` and weight 1 on each provider.
 
 ```mermaid
 flowchart TD
-    A["The service needs 10 tasks"] --> B["Step 1, base:<br/>the first 2 tasks go to FARGATE"]
+    A["The MyWebApi service<br/>wants 10 tasks running"] --> B["Step 1, base:<br/>the first 2 tasks go to FARGATE"]
     B --> C["Step 2, weight 1 to 1:<br/>the other 8 tasks split evenly"]
     C --> D["FARGATE: 2 + 4 = 6 tasks<br/>full price, never interrupted"]
     C --> E["FARGATE_SPOT: 4 tasks<br/>cheaper, can be stopped"]
