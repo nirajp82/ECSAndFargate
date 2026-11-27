@@ -158,6 +158,7 @@ One strategy can use Fargate providers or EC2 providers, never both. So one serv
 | Task definition | The recipe for a task: which containers it runs, and how much CPU and memory it gets. |
 | ECS service | The ECS setting that keeps a chosen number of tasks running and replaces any that stop. |
 | Load balancer | An AWS service that shares incoming requests between the running tasks. |
+| Sidecar | A small helper container that runs beside the main container in the same task, such as one that ships logs. |
 | vCPU | A virtual CPU: one share of a processor. 1 vCPU equals 1024 *CPU units* in ECS. |
 | Capacity provider | The ECS setting that says where a task's computing power comes from: EC2, Fargate, or Fargate Spot. |
 | Capacity provider strategy | A rule that splits tasks between capacity providers, using base and weight. |
@@ -248,6 +249,15 @@ Take an online shop that runs on ECS on Fargate. Its shopping cart is one ECS se
 | The rule for staffing one till: one cashier and one bagger | *Task definition*: the recipe for one copy of the app | Two containers: `cart-api` (your code that adds, removes, and lists items) and `log-router` (a small helper that sends the logs to CloudWatch) |
 | One open till, with its cashier and bagger | *Task*: one running copy of the recipe | One `cart-api` container and one `log-router` container. They start together, stop together, run on the same computer, and share one private IP address. |
 | The manager who keeps enough tills open | *ECS service*: keeps a chosen number of tasks running | "Keep 3 cart tasks running, and replace any that stop" |
+
+The two containers in one cart task run **different images**. Each container in a task definition names its own image:
+
+| Container | Image it runs | Who builds the image | Its job |
+|:---|:---|:---|:---|
+| `cart-api` | `123456789012.dkr.ecr.us-east-1.amazonaws.com/cart-api:1.0`, stored in your own ECR | Your team, from your Dockerfile | Your cart code: add, remove, and list items |
+| `log-router` | `public.ecr.aws/aws-observability/aws-for-fluent-bit:stable`, AWS's ready-made log image | AWS | Collects `cart-api`'s logs and sends them to CloudWatch |
+
+A small helper container like `log-router`, which runs beside the main container, is called a *sidecar*. Every cart task holds the same pair, so all 3 tasks run the same two images. To run more copies of `cart-api`, you raise the number of tasks. You never put two `cart-api` containers in one task.
 
 The number of tasks changes with the number of shoppers. Each task holds 2 containers, so the container count is always double:
 
