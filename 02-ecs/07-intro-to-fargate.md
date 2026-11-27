@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 6: Intro to ECS](06-intro-to-ecs.md) | [Course index](../README.md) | Lesson 8 (notes not written yet) |
+| [← Lesson 6: Intro to ECS](06-intro-to-ecs.md) | [Course index](../README.md) | [Lesson 8: EC2 Container Hosts →](08-ec2-container-hosts.md) |
 
 ---
 
@@ -647,4 +647,4 @@ Give `FARGATE` a base equal to the minimum copies the API needs. Then give `FARG
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 6: Intro to ECS](06-intro-to-ecs.md) | [Course index](../README.md) | Lesson 8 (notes not written yet) |
+| [← Lesson 6: Intro to ECS](06-intro-to-ecs.md) | [Course index](../README.md) | [Lesson 8: EC2 Container Hosts →](08-ec2-container-hosts.md) |
