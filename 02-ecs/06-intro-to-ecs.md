@@ -66,11 +66,14 @@ Running many containers on many servers raises the same questions all day. Which
 
 #### Who does what with EC2
 
-| ECS does | You do |
+The work splits into two layers. ECS runs the containers (*orchestration*). You look after the EC2 servers the containers run on (the *host layer*).
+
+| ECS does: orchestration | You do: the host layer |
 |:---|:---|
-| Choose the instance for each container | Choose the instance type and count |
-| Start and stop containers | Patch the operating system |
-| Replace failed containers | Update the AMI (the machine image the instances start from) |
+| Keep the number of containers you asked for running | Choose the instance type, and add or remove instances (or turn on managed scaling so ECS does it) |
+| Choose the instance for each container (*placement*) | Patch the operating system |
+| Start and stop containers | Update the AMI (the machine image the instances start from) |
+| Replace failed containers | Keep Docker, the ECS agent, and the instance network settings working on each instance |
 
 Use the Amazon Linux 2023 ECS-optimized AMI, which comes with the ECS agent and a container runtime installed.
 

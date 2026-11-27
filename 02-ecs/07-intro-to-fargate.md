@@ -67,6 +67,8 @@ ECS and EKS are both *orchestrators*. An orchestrator is a manager for container
 
 With Fargate you never see, set up, or update a server. You tell AWS how much CPU and memory each *task* needs. A task is one running copy of your app: one container, or a few containers that run together. AWS finds a computer for the task and starts it. Each task runs alone and never shares a computer's operating system with another task.
 
+Only the server layer goes away. ECS still does the orchestration on Fargate: it keeps the right number of tasks running, decides where each one starts, and replaces any that fail. You set each task's CPU, memory, and network in the task definition, instead of on your own EC2 servers.
+
 #### Sizing a Fargate task
 
 | Setting | What it means |
@@ -103,7 +105,15 @@ A Compute Savings Plan also covers AWS Lambda, in every region. A 3-year term sa
 1. AWS needs the computer back. ECS sends your container a "please shut down" signal called `SIGTERM`, the same signal `docker stop` sends. ECS also posts a message to Amazon EventBridge, an AWS service that passes events on to your code.
 2. Your app has up to two minutes to finish its current work and save its progress.
 3. If the app is still running when time is up, ECS force-stops it with a signal called `SIGKILL`. The container's `stopTimeout` setting sets how long ECS waits: 30 seconds by default and 120 seconds at most. Set it to 120 to use the full two minutes.
-4. The stopped task shows the reason `SpotInterruption`. If an ECS service owns the task, the service starts a new copy when spare computers are free.
+4. The stopped task shows the reason `SpotInterruption`. If an ECS service owns the task, the service starts a new copy on Fargate Spot again. If no Spot capacity is free, the service keeps retrying. ECS never moves the task to regular `FARGATE` to fill the gap.
+
+The trade-off: you accept that Spot tasks will sometimes be stopped, so you build each task to survive it.
+
+| Design rule | What it means | Example |
+|:---|:---|:---|
+| Save progress as you go (*checkpoints*) | Write down how far the job got, so a new task can carry on from there. | A report job records "finished customers 1 to 5,000" after each batch. |
+| Make work safe to repeat (*idempotent*) | Doing the same step twice gives the same result as doing it once. | Writing "report for 27 November" overwrites the same file, so a rerun does not create a duplicate. |
+| Keep no data only in memory | Store anything important outside the task. | A shopping cart lives in a database, not in the container. |
 
 Fargate Spot runs Linux tasks only, not Windows.
 
@@ -116,7 +126,7 @@ Every Fargate cluster has two built-in sources of computing power (*capacity pro
 | `FARGATE` | Full price | AWS never stops your task to take the capacity back. |
 | `FARGATE_SPOT` | Up to 70% cheaper | AWS can stop your task after a two-minute warning. |
 
-A *capacity provider strategy* is the rule that says how many of a service's tasks go to each provider. It uses two numbers:
+A *capacity provider strategy* is the setting ECS uses to spread a service's tasks across one or more capacity providers. It uses two numbers:
 
 | Number | What it means | Example |
 |:---|:---|:---|
@@ -176,6 +186,8 @@ One strategy can use Fargate providers or EC2 providers, never both. So one serv
 | Fargate profile | An EKS rule that says which pods run on Fargate. |
 | Kernel | The core of the operating system that talks to the hardware. See [the OS kernel in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_02_OSKernal.md). |
 | Amazon EventBridge | An AWS service that delivers events, such as "this task is about to stop", to other services or your code. |
+| Checkpoint | A saved note of how far a job got, so a new task can carry on from there instead of starting again. |
+| Idempotent | Safe to repeat: doing the same step twice gives the same result as doing it once. |
 | `SIGKILL` | The signal that stops a program at once, with no chance to clean up. |
 | `stopTimeout` | A container setting: how many seconds ECS waits after `SIGTERM` before it sends `SIGKILL`. |
 | ARM (Graviton) | A processor type that AWS offers alongside x86. Fargate ARM tasks cost less, but the image must be built for ARM. |
@@ -230,11 +242,14 @@ Compare the two launch types to places to stay. EC2 is renting an apartment: you
 
 | Job | ECS on EC2 | ECS on Fargate |
 |:---|:---|:---|
+| Keep the right number of tasks running, place them, and replace failed ones | ECS | ECS |
+| Install and run Docker and the ECS agent on each server | You (the ECS-optimized AMI does most of it) | AWS |
 | Pick an instance type | You | Not needed |
 | Patch the operating system and update the AMI | You | AWS |
 | Scale the number of servers | You, or ECS managed scaling | Not needed |
 | Leave spare room for new copies | You | Not needed |
-| Set CPU and memory for each task | Optional | You, required |
+| Set CPU and memory for each task | Optional | You, required, in the task definition |
+| Set network settings for each task | You choose a network mode | Always `awsvpc`: you choose the subnet and security group for each task |
 | Keep the image small so tasks start fast | You | You |
 | Write the app to start, stop, and log correctly | You | You |
 
@@ -391,10 +406,20 @@ sequenceDiagram
     App->>App: Finish current work, save progress
     Note over App: Up to 2 minutes
     ECS->>App: SIGKILL if still running after stopTimeout
-    ECS-->>ECS: Service starts a replacement when Spot capacity is free
+    ECS-->>ECS: Service retries on Fargate Spot until capacity is free
 ```
 
 The stopped task shows the stop code `SpotInterruption`. The container's `stopTimeout` setting controls how long ECS waits after `SIGTERM` before it forces the stop with `SIGKILL`. The default is 30 seconds, and the maximum is 120 seconds. Set it to 120 for jobs that need the full two minutes. [How `docker stop` uses SIGTERM in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_08_DockerCommand.md) shows the same signal on one machine.
+
+The replacement task goes back to Fargate Spot. When Spot capacity runs short, ECS keeps retrying and does not swap in regular Fargate ([Fargate Spot termination notices](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html)). A service with only one task stays down until Spot capacity returns. That is why a `base` on regular `FARGATE` (section 5) matters for anything that must stay up.
+
+#### Building a task that survives an interruption
+
+Using Spot is a trade-off: a lower bill in return for tasks that sometimes stop. Take the nightly report job. It must survive being stopped halfway, so you build it with three rules:
+
+1. **Save progress as you go (*checkpoints*).** After every 5,000 customers, the job writes "done up to customer 5,000" to a database or an S3 file. A replacement task reads that note and starts at customer 5,001, not at customer 1.
+2. **Make every step safe to repeat (*idempotent*).** The job might process customer 5,000 twice: once before the stop and once after. Each step must give the same result if it runs twice, for example by overwriting `reports/2026-11-27.csv` instead of adding rows to it.
+3. **Handle `SIGTERM`.** When the signal arrives, the job finishes its current customer, writes its checkpoint, and exits.
 
 #### When to use Fargate Spot
 
