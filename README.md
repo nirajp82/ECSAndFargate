@@ -34,3 +34,4 @@ These are my plain-English notes for each lesson. `CLAUDE.md` holds the rules fo
 | # | Lesson | Notes | Status |
 |:---:|:---|:---|:---:|
 | 6 | Intro to ECS | [06-intro-to-ecs.md](02-ecs/06-intro-to-ecs.md) | Done |
+| 7 | Intro to Fargate | [07-intro-to-fargate.md](02-ecs/07-intro-to-fargate.md) | Done |

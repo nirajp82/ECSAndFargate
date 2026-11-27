@@ -1,0 +1,451 @@
+# Lesson 7 — Intro to Fargate
+
+**Course:** [ECS and Fargate](https://www.udemy.com/course/ecsandfargate/) &nbsp;·&nbsp; **Section 2:** ECS &nbsp;·&nbsp; **Completed:** November 27, 2026
+
+| Previous | Course | Next |
+|:---|:---:|---:|
+| [← Lesson 6: Intro to ECS](06-intro-to-ecs.md) | [Course index](../README.md) | Lesson 8 (notes not written yet) |
+
+---
+
+**On this page**
+
+| Section | What it covers |
+|:---|:---|
+| [Revision summary](#revision-summary) | The whole lesson on one screen |
+| [Words to know](#words-to-know) | Every term, in plain words |
+| [1. What Fargate takes off your plate](#1-what-fargate-takes-off-your-plate) | No servers: you size each task instead |
+| [2. Fargate or EC2: which costs less](#2-fargate-or-ec2-which-costs-less) | Steady versus spiky workloads, and how Fargate bills |
+| [3. Savings Plans](#3-savings-plans) | Paying less in return for a 1- or 3-year commitment |
+| [4. Fargate Spot](#4-fargate-spot) | Big discount, but a two-minute warning before a stop |
+| [5. Mixing capacity providers](#5-mixing-capacity-providers) | Default provider, base, weight, and what cannot mix |
+| [Common mix-ups](#common-mix-ups) | Wrong ideas beginners often have |
+| [Test yourself](#test-yourself) | Four quiz questions |
+| [Practical notes](#practical-notes) | Limits, cost traps, and pitfalls |
+| [My notes / practice](#my-notes--practice) | Hands-on tasks |
+| [FAQ](#faq) | Questions and answers |
+
+---
+
+### Revision summary
+
+```mermaid
+flowchart LR
+    subgraph BEFORE["Lesson 6"]
+        EC2["ECS on EC2<br/>you run the servers"]
+    end
+    subgraph NOW["This lesson"]
+        FG["ECS on Fargate<br/>AWS runs the servers,<br/>you size each task"]
+    end
+    subgraph NEXT["Later lessons"]
+        TD["Task definitions,<br/>services, and clusters<br/>in practice"]
+    end
+    EC2 --> FG --> TD
+    classDef past fill:#3d444d,stroke:#8b949e,color:#ffffff
+    classDef now fill:#1f6feb,stroke:#58a6ff,color:#ffffff
+    class EC2,TD past
+    class FG now
+```
+
+**Why it matters:** With ECS on EC2, your team still sizes, patches, and scales servers. AWS Fargate removes that work: you say how much CPU and memory each task needs, and AWS supplies it.
+
+#### What Fargate is
+
+AWS Fargate is a serverless compute engine for containers. It works with Amazon ECS and Amazon EKS. You never see, patch, or scale the servers underneath. You set CPU and memory for each *task* (one or more containers that run together), and AWS runs it on its own capacity. Each task gets its own kernel and its own network interface.
+
+#### EC2 versus Fargate
+
+| | ECS on EC2 | ECS on Fargate |
+|:---|:---|:---|
+| Who runs the servers | You | AWS; you never see them |
+| Patching and AMI updates | You | AWS |
+| What you size | Instance type and number of instances | CPU and memory per task |
+| Scaling the servers | An Auto Scaling group | Nothing to scale; AWS supplies capacity per task |
+| What you pay for | Each instance, per second, used or idle | Each task's reserved vCPU and memory, per second, 1-minute minimum (5 for Windows), plus storage above 20 GiB |
+| GPUs, custom AMI, SSH to host | Yes | No |
+| Cheaper for | Steady, predictable load that fills the instances | Spiky or changing load |
+| Use it when | Load is steady and you can keep instances busy, or you need GPUs or host access. | You want no server work, or load goes up and down. |
+
+#### Ways to pay less
+
+| Option | Discount | The catch | Use it when |
+|:---|:---|:---|:---|
+| Compute Savings Plan | Up to 50% on Fargate (up to 66% on EC2) | You commit to a fixed dollar amount per hour for 1 or 3 years | The workload will run for years. |
+| Fargate Spot | Up to 70% off Fargate prices | AWS can stop a task with a two-minute warning | The task can be stopped and retried, such as a batch job. |
+
+Savings Plans cover EC2, Fargate, and Lambda. Longer terms and more money paid up front give bigger discounts. The payment options are All Upfront, Partial Upfront, and No Upfront.
+
+#### Fargate Spot interruptions
+
+1. AWS needs the capacity back.
+2. ECS sends the task a `SIGTERM` signal and an EventBridge event. This is the two-minute warning.
+3. The app has up to two minutes to finish its work and save its state.
+4. ECS stops the task. A service then starts a replacement when Spot capacity is free.
+
+Fargate Spot runs Linux tasks only, on x86 or ARM. It does not run Windows containers.
+
+#### Capacity provider strategies
+
+- A cluster can list several capacity providers. `FARGATE` and `FARGATE_SPOT` are built in.
+- The *default strategy* decides where tasks go when you do not choose.
+- **Base** is the minimum number of tasks that run on one provider first. Only one provider in a strategy can have a base.
+- **Weight** is the share of the remaining tasks each provider gets.
+- One strategy can hold up to 20 providers, but never Fargate and EC2 providers together. A service runs on Fargate or on EC2, not a mix.
+
+#### Key takeaways
+
+- **A manager asks whether Fargate is always cheaper than EC2:** No. Fargate costs more for steady load that keeps EC2 instances busy. It wins for spiky load and saves the team server work.
+- **A batch job runs nightly and can be retried:** Run it on Fargate Spot for up to 70% off, and make it handle `SIGTERM`.
+- **A web service must survive Spot interruptions:** Give `FARGATE` a base for the minimum copies you need. Split the extra copies between `FARGATE` and `FARGATE_SPOT` by weight.
+
+---
+
+### Words to know
+
+| Term | Plain meaning |
+|:---|:---|
+| AWS Fargate | A service where AWS runs your containers on its own servers, so you never manage servers. |
+| Serverless | You use computing power without seeing or managing the servers behind it. AWS Lambda works the same way. |
+| Task | ECS's word for one or more containers that run together. A later lesson covers tasks in detail. |
+| vCPU | A virtual CPU: one share of a processor. 1 vCPU equals 1024 *CPU units* in ECS. |
+| Capacity provider | The ECS setting that says where a task's computing power comes from: EC2, Fargate, or Fargate Spot. |
+| Capacity provider strategy | A rule that splits tasks between capacity providers, using base and weight. |
+| Base | The minimum number of tasks placed on one capacity provider before any others get tasks. |
+| Weight | The share of the remaining tasks that each capacity provider gets. |
+| Fargate Spot | Spare Fargate capacity at a big discount. AWS can take it back with a two-minute warning. |
+| `SIGTERM` | The signal that asks a program to shut down cleanly. `docker stop` sends the same signal. |
+| Savings Plan | A deal where you commit to spend a fixed amount per hour for 1 or 3 years in return for lower prices. |
+| Compute Savings Plan | The type of Savings Plan that covers EC2, Fargate, and Lambda. |
+| `awsvpc` network mode | The networking setting Fargate requires. Each task gets its own network interface and private IP address. |
+
+---
+
+### 1. What Fargate takes off your plate
+
+#### The running example
+
+You run the MyWebApi .NET web API from your Docker practice. Its image, `my-web-api`, is in Amazon ECR in `us-east-1`. Normally you run 3 copies. At lunchtime traffic triples, so you need 9. At night 2 are enough. You also have a nightly batch job that rebuilds reports.
+
+#### What you stop doing, and what you still do
+
+Compare it to hotels. EC2 is renting an apartment: you pay rent whether you are there or not, and you fix the boiler. Fargate is a hotel room: you pay per night for the room size you need, and the hotel fixes the boiler.
+
+| Job | ECS on EC2 | ECS on Fargate |
+|:---|:---|:---|
+| Pick an instance type | You | Not needed |
+| Patch the operating system and update the AMI | You | AWS |
+| Scale the number of servers | You, or ECS managed scaling | Not needed |
+| Leave spare room for new copies | You | Not needed |
+| Set CPU and memory for each task | Optional | You, required |
+| Keep the image small so tasks start fast | You | You |
+| Write the app to start, stop, and log correctly | You | You |
+
+The last two rows matter more on Fargate. Each task starts on fresh capacity and pulls its image from ECR, and billing starts when the pull starts. A large image means slower starts and a bigger bill.
+
+#### Sizing a task
+
+On Fargate, you pick a CPU and memory pair for each task from a fixed list. Some common pairs:
+
+| Task CPU | vCPU | Memory choices |
+|:---|:---|:---|
+| 256 | 0.25 | 512 MiB, 1 GB, or 2 GB |
+| 512 | 0.5 | 1 GB to 4 GB |
+| 1024 | 1 | 2 GB to 8 GB |
+| 2048 | 2 | 4 GB to 16 GB, in 1 GB steps |
+| 4096 | 4 | 8 GB to 30 GB, in 1 GB steps |
+
+Larger sizes (8 vCPU and up) exist for Linux tasks only. Windows tasks need at least 1 vCPU. See [Fargate task CPU and memory](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html) for the full list.
+
+For MyWebApi, 0.5 vCPU and 1 GB is a reasonable first guess. You measure the real usage later in CloudWatch and adjust.
+
+#### What else is different on Fargate
+
+| Topic | On Fargate |
+|:---|:---|
+| Network | Tasks must use the `awsvpc` network mode. Each task gets its own network interface and private IP address in your VPC subnet. |
+| Disk | Each task gets 20 GiB of temporary storage by default. You can raise it to 200 GiB, and pay for the extra. |
+| Isolation | Each task runs in its own isolated environment with its own kernel. Tasks never share a kernel with other tasks. |
+| Not supported | GPUs, privileged containers, SSH access to the host, and custom AMIs. |
+
+> **Remember this:** On Fargate you size tasks, not servers.
+
+---
+
+### 2. Fargate or EC2: which costs less
+
+#### How each one bills
+
+- **EC2** bills each instance per second while it runs. An instance that is 20% busy costs the same as one that is 100% busy.
+- **Fargate** bills each task per second, from the start of its image pull until it stops. The minimum is 1 minute for Linux and 5 minutes for Windows. The bill depends on the task's vCPU, memory, operating system, CPU type (x86 or ARM), and any storage above 20 GiB.
+
+#### Steady load versus spiky load
+
+```mermaid
+flowchart TD
+    Q1{"Does the load stay<br/>about the same all day?"}
+    Q1 -->|"Yes, for example<br/>always 6 copies"| E["EC2 can be cheaper:<br/>size the instances once<br/>and keep them busy"]
+    Q1 -->|"No, for example<br/>3, then 9, then 2 copies"| F["Fargate is usually cheaper:<br/>you pay only for the<br/>copies that are running"]
+    E --> Q2{"Is the server work<br/>worth the savings?"}
+    Q2 -->|"No"| F2["Pick Fargate anyway"]
+    Q2 -->|"Yes"| E2["Pick EC2"]
+    classDef ec2 fill:#9a6700,stroke:#d29922,color:#ffffff
+    classDef fg fill:#1f6feb,stroke:#58a6ff,color:#ffffff
+    class E,E2 ec2
+    class F,F2 fg
+```
+
+With MyWebApi on EC2, you must size the instances for the lunchtime peak of 9 copies. At night only 2 copies run, so most of each instance is idle but still billed. With Fargate, the night bill covers only the 2 copies.
+
+Fargate also costs less people-time. Nobody patches servers, plans instance sizes, or tunes Auto Scaling groups. For many teams, that matters more than a small difference in the AWS bill.
+
+> **Remember this:** Steady load can favour EC2. Spiky load favours Fargate. Count the team's time too.
+
+---
+
+### 3. Savings Plans
+
+A Savings Plan is like a phone contract. You promise to spend a fixed amount per hour for 1 or 3 years, and AWS charges you a lower rate for that usage.
+
+| Plan type | Covers | Discount |
+|:---|:---|:---|
+| Compute Savings Plan | EC2, Fargate, and Lambda, in any region | Up to 66% on EC2. Up to 50% on Fargate. |
+| EC2 Instance Savings Plan | One EC2 instance family in one region | Higher than Compute, but only for that family and region |
+
+For Fargate, the discount applies to vCPU and memory, not to the Windows license fee.
+
+Your choices decide the exact discount:
+
+| Choice | Options | Bigger discount with |
+|:---|:---|:---|
+| Term | 1 year or 3 years | 3 years |
+| Payment | All Upfront, Partial Upfront (at least half), or No Upfront | All Upfront |
+
+**Warning:** A Savings Plan is a commitment. You pay the agreed hourly amount for the whole term, even if you stop running containers.
+
+Check current rates on the [Compute Savings Plans pricing page](https://aws.amazon.com/savingsplans/compute-pricing/). Rates differ by region, term, and payment option.
+
+---
+
+### 4. Fargate Spot
+
+#### What it is
+
+Fargate Spot runs tasks on spare AWS capacity for up to 70% off the normal Fargate price. The catch: when AWS needs that capacity back, it stops your task after a two-minute warning. It is like a standby airline ticket. It is cheap, but you might be bumped.
+
+#### What happens during an interruption
+
+```mermaid
+sequenceDiagram
+    participant AWS as AWS Fargate
+    participant ECS as Amazon ECS
+    participant App as Your container
+    participant EB as Amazon EventBridge
+    AWS->>ECS: Need this Spot capacity back
+    ECS->>EB: Task state change event (two-minute warning)
+    ECS->>App: SIGTERM
+    App->>App: Finish current work, save progress
+    Note over App: Up to 2 minutes
+    ECS->>App: SIGKILL if still running after stopTimeout
+    ECS-->>ECS: Service starts a replacement when Spot capacity is free
+```
+
+The stopped task shows the stop code `SpotInterruption`. The container's `stopTimeout` setting controls how long ECS waits after `SIGTERM` before it forces the stop with `SIGKILL`. The default is 30 seconds, and the maximum is 120 seconds. Set it to 120 for jobs that need the full two minutes. [How `docker stop` uses SIGTERM in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_08_DockerCommand.md) shows the same signal on one machine.
+
+#### When to use Fargate Spot
+
+| Workload | Fits Spot? | Why |
+|:---|:---|:---|
+| Nightly report batch job | Yes | It can restart or continue from saved progress. |
+| CI/CD build and test runs | Yes | A stopped build can simply run again. |
+| Stateless web API with several copies | Partly | Keep a minimum on regular Fargate, and put extra copies on Spot. |
+| Single-copy service that must never stop | No | One interruption takes the service down until capacity returns. |
+| Windows containers | No | Fargate Spot runs Linux tasks only. |
+
+> **Remember this:** Spot is cheap capacity that can leave with two minutes' notice. Use it only for work that can stop and restart.
+
+---
+
+### 5. Mixing capacity providers
+
+#### Providers in a cluster
+
+A cluster lists the capacity providers it can use. For Fargate, two are built in: `FARGATE` and `FARGATE_SPOT`. A cluster can also list Auto Scaling group providers for EC2 ([Lesson 6](06-intro-to-ecs.md#4-scaling-the-ec2-instances)). The cluster's *default capacity provider strategy* decides where a task goes when you do not choose.
+
+#### Base and weight
+
+A strategy uses two numbers per provider:
+
+| Setting | Meaning | Allowed values |
+|:---|:---|:---|
+| `base` | How many tasks run on this provider first, before weights apply. Only one provider in a strategy can have a base. | 0 to 100,000. Default 0. |
+| `weight` | The share of the remaining tasks this provider gets, relative to the others. | 0 to 1,000. A provider with weight 0 gets no tasks. |
+
+Worked example for MyWebApi at the lunchtime peak of 9 copies:
+
+| Provider | base | weight | Tasks placed |
+|:---|:---|:---|:---|
+| `FARGATE` | 2 | 1 | 2 from the base, plus about half of the other 7 |
+| `FARGATE_SPOT` | 0 | 1 | About half of the other 7 |
+
+The 2 base copies always run on regular Fargate, so a Spot interruption never takes the API down. The other 7 copies split about evenly, which cuts the bill for most of the peak.
+
+#### What cannot mix
+
+A strategy can hold up to 20 providers. But one strategy holds either Fargate providers or Auto Scaling group providers, never both. So one service runs on Fargate (and Fargate Spot) or on EC2, not 50% on each. A single cluster can still run some services on Fargate and other services on EC2.
+
+#### The same setup with the AWS CLI
+
+```powershell
+# create-cluster: create a cluster and attach the two built-in Fargate providers (free: no tasks run yet)
+# --capacity-providers: the providers this cluster can use (space-separated)
+# --default-capacity-provider-strategy: where tasks go when you do not choose
+#   FARGATE gets the first 2 tasks (base=2); after that, both providers share tasks 1:1 (weight=1 each)
+aws ecs create-cluster --cluster-name demo-fargate --capacity-providers FARGATE FARGATE_SPOT --default-capacity-provider-strategy capacityProvider=FARGATE,base=2,weight=1 capacityProvider=FARGATE_SPOT,weight=1 --region us-east-1
+```
+
+To change the providers of an existing cluster, use `aws ecs put-cluster-capacity-providers` with the same two options. It replaces the whole list, so include every provider you want to keep.
+
+> **Remember this:** Base guarantees a minimum on one provider. Weight shares out the rest.
+
+---
+
+### Common mix-ups
+
+| Wrong idea | What really happens |
+|:---|:---|
+| "Fargate is always cheaper because I pay only for what I use." | For steady load that keeps EC2 instances busy, EC2 is often cheaper. Fargate wins for spiky load and saves server work. |
+| "Fargate bills for the CPU my app actually burns." | Fargate bills the vCPU and memory you *reserve* for the task, per second, whether the app uses them or not. |
+| "A Fargate Spot task stops without warning." | It gets a two-minute warning as a `SIGTERM` signal and an EventBridge event. |
+| "One service can run half on EC2 and half on Fargate." | A strategy cannot mix Fargate and EC2 providers. A cluster can hold both, but each service uses one kind. |
+| "Weight 1 and weight 1 with a base of 2 means 2 tasks total on Fargate." | The base tasks come first. The weights then split the remaining tasks, so `FARGATE` gets the base plus its share. |
+
+---
+
+### Test yourself
+
+<details>
+<summary>1. A service runs a steady 20 copies all day, every day. Which is likely cheaper, EC2 or Fargate, and why?</summary>
+
+EC2 is likely cheaper. The load is steady, so you can size the instances once and keep them busy. Fargate is simpler but usually costs more per unit of CPU and memory.
+</details>
+
+<details>
+<summary>2. What does a Fargate Spot task receive before AWS stops it, and how long does it have?</summary>
+
+It receives a `SIGTERM` signal, and ECS also sends a task state change event to EventBridge. The task has two minutes. Set `stopTimeout` to 120 seconds to use the full time.
+</details>
+
+<details>
+<summary>3. A strategy sets FARGATE base 2, weight 1, and FARGATE_SPOT weight 3. You run 10 tasks. Roughly how are they placed?</summary>
+
+The first 2 go to `FARGATE`. The other 8 are split 1:3, so about 2 more go to `FARGATE` and about 6 go to `FARGATE_SPOT`. That is about 4 on Fargate and 6 on Spot.
+</details>
+
+<details>
+<summary>4. Can a capacity provider strategy include FARGATE and an Auto Scaling group provider together?</summary>
+
+No. A strategy holds either Fargate providers or Auto Scaling group providers, not both. The cluster can list both, but each service uses one kind.
+</details>
+
+---
+
+### Practical notes
+
+#### Cost
+
+- Right-size each task. You pay for the reserved vCPU and memory, even when the app sits idle.
+- Keep images small. Billing starts when the image pull starts, so a large image costs money before the app runs.
+- Consider ARM (Graviton) tasks. They cost less than x86 tasks for the same size, if your image is built for ARM.
+
+#### Limits
+
+- No GPUs, privileged containers, custom AMIs, or SSH to the host on Fargate. Use EC2 or ECS Managed Instances for those.
+- Fargate Spot does not run Windows containers.
+- Windows tasks need at least 1 vCPU and bill for at least 5 minutes.
+
+#### Real-world pitfalls
+
+- An app that ignores `SIGTERM` loses its work on every Spot interruption. Test shutdown handling before using Spot.
+- A single-copy service on Fargate Spot goes down at every interruption. Use a base on regular `FARGATE`.
+- `put-cluster-capacity-providers` replaces the provider list. Leaving a provider out removes it from the cluster.
+
+---
+
+## My notes / practice
+
+These tasks are free: a cluster with no running tasks costs nothing. They need the AWS CLI configured for your account.
+
+- [ ] **Create a Fargate cluster with a mixed default strategy.**
+
+  ```powershell
+  # create-cluster: a cluster that can use FARGATE and FARGATE_SPOT, with base 2 on FARGATE
+  aws ecs create-cluster --cluster-name demo-fargate --capacity-providers FARGATE FARGATE_SPOT --default-capacity-provider-strategy capacityProvider=FARGATE,base=2,weight=1 capacityProvider=FARGATE_SPOT,weight=1 --region us-east-1
+  ```
+
+- [ ] **Check the strategy was saved.**
+
+  ```powershell
+  # describe-clusters: show the cluster details
+  # --query: print only the providers and the default strategy
+  aws ecs describe-clusters --clusters demo-fargate --region us-east-1 --query "clusters[0].[capacityProviders,defaultCapacityProviderStrategy]"
+  ```
+
+  The output lists `FARGATE` and `FARGATE_SPOT`, and shows `base` 2 for `FARGATE`.
+- [ ] **Look at it in the console.** Open the ECS console, choose **Clusters**, then `demo-fargate`, then the **Infrastructure** tab. Note the two providers and their base and weight. Do not run a task here.
+
+  **Warning:** Running a task or service on this cluster starts Fargate billing per second, with a 1-minute minimum per task.
+- [ ] **Estimate a Savings Plan.** Open the [Compute Savings Plans pricing page](https://aws.amazon.com/savingsplans/compute-pricing/), and choose the Fargate tab. Compare a 1-year No Upfront plan with a 3-year All Upfront plan in your region. This is free and buys nothing.
+- [ ] **Clean up.** Delete the cluster:
+
+  ```powershell
+  # delete-cluster: delete the empty cluster (it fails if tasks or services still exist)
+  aws ecs delete-cluster --cluster demo-fargate --region us-east-1
+  ```
+
+  If you started any task, stop it first in the console (**Tasks** tab, select it, **Stop**), then delete the cluster.
+
+---
+
+## FAQ
+
+**Q1. What is "AWS Fargate"?**
+AWS Fargate is a serverless compute engine for containers. It runs your ECS or EKS tasks on AWS-managed capacity, so you never pick, patch, or scale servers.
+
+**Q2. What do I still have to decide when I use Fargate?**
+You decide the CPU and memory for each task, the image, and the networking settings. You also keep the image small and make the app shut down cleanly.
+
+**Q3. How does Fargate charge for a running task?**
+Fargate charges per second for the task's vCPU and memory, from the start of the image pull until the task stops. The minimum is 1 minute for Linux and 5 minutes for Windows.
+
+**Q4. When is EC2 cheaper than Fargate for running containers?**
+EC2 is often cheaper when the load is steady and you can keep the instances busy. For spiky or changing load, Fargate is usually cheaper because idle capacity is not billed.
+
+**Q5. What is a "Savings Plan" on AWS?**
+A Savings Plan is a 1- or 3-year commitment to spend a fixed amount per hour, in return for lower prices. Compute Savings Plans cover EC2, Fargate, and Lambda, with up to 50% off Fargate.
+
+**Q6. What is "Fargate Spot"?**
+Fargate Spot runs tasks on spare AWS capacity for up to 70% off. AWS can stop a Spot task after a two-minute warning when it needs the capacity back.
+
+**Q7. How does a container know that a Fargate Spot interruption is coming?**
+ECS sends the container a `SIGTERM` signal and sends a task state change event to EventBridge. The container then has up to two minutes to finish its work.
+
+**Q8. What do "base" and "weight" mean in a capacity provider strategy?**
+Base is the number of tasks that run on one provider first. Weight is the share of the remaining tasks each provider gets.
+
+**Q9. Can one ECS service run some tasks on EC2 and some on Fargate?**
+No. A capacity provider strategy holds either Fargate providers or Auto Scaling group providers, not both. One cluster can still run Fargate services and EC2 services side by side.
+
+**Q10. (Real world) A manager asks, "Fargate charges only for what we use, so it must be cheaper than EC2, right?" How do you answer?**
+Not always. For steady load that keeps EC2 instances busy, EC2 is often cheaper, while Fargate wins for spiky load. Fargate also saves the team the work of running servers, which has its own cost.
+
+**Q11. (Real world) A nightly batch job takes an hour and can be rerun. A teammate asks how to cut its cost. What do you suggest?**
+Run it on Fargate Spot for up to 70% off. Make the job save progress and handle `SIGTERM`, so an interruption only delays it.
+
+**Q12. (Real world) A web API must stay up, but the team wants Spot savings. How do you set up the capacity providers?**
+Give `FARGATE` a base equal to the minimum copies the API needs. Then give `FARGATE` and `FARGATE_SPOT` weights, so extra copies are split between them.
+
+---
+
+| Previous | Course | Next |
+|:---|:---:|---:|
+| [← Lesson 6: Intro to ECS](06-intro-to-ecs.md) | [Course index](../README.md) | Lesson 8 (notes not written yet) |

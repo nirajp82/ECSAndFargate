@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 5: Intro to Containers](../01-introduction/05-intro-to-containers.md) | [Course index](../README.md) | Lesson 7 (notes not written yet) |
+| [← Lesson 5: Intro to Containers](../01-introduction/05-intro-to-containers.md) | [Course index](../README.md) | [Lesson 7: Intro to Fargate →](07-intro-to-fargate.md) |
 
 ---
 
@@ -485,4 +485,4 @@ Start with the ECS-created group and managed scaling, which already scales insta
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 5: Intro to Containers](../01-introduction/05-intro-to-containers.md) | [Course index](../README.md) | Lesson 7 (notes not written yet) |
+| [← Lesson 5: Intro to Containers](../01-introduction/05-intro-to-containers.md) | [Course index](../README.md) | [Lesson 7: Intro to Fargate →](07-intro-to-fargate.md) |
