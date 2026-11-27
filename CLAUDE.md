@@ -137,20 +137,21 @@ removed except hyphens, spaces become "-". "My notes / practice" -> #my-notes--p
 ---
 ### Revision summary
 ### Words to know        (table: term | one plain sentence; every course term, before use)
-### The big picture      (overview table + the running example)
-### 1. First main idea   (#### sub-sections: comparison, steps, example, diagram, why it matters)
+### 1. First main idea   (opens with the running example in a few lines; #### sub-sections:
+                          comparison, steps, example, diagram, why it matters)
 ### 2. Second main idea ...
 ### Common mix-ups
 ### Test yourself
 ### Practical notes      (cost, performance, limits, security, real-world pitfalls,
                           trade-offs: whatever applies; 2-5 bullets per #### topic)
-### Recap                (one short bullet per main idea)
 ## My notes / practice   (- [ ] small, specific hands-on tasks)
 ## FAQ
 (footer: the same navigation table as the header)
 ````
 
 - Main sections are `###`, separated by `---`. Sub-sections are `####`.
+- No "big picture" or "recap" section: the revision summary already does both jobs. Aim for 10 FAQ
+  questions, and never repeat in the body what a table or diagram already shows.
 - The header and footer navigation tables are identical. Never use a `>` blockquote for the header.
 - First lesson: "Start of course" in Previous. Last lesson: "End of course" in Next.
 

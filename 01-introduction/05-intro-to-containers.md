@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 4: Intro to Microservices](04-intro-to-microservices.md) | [Course index](../README.md) | Lesson 6 (notes not written yet) |
+| [← Lesson 4: Intro to Microservices](04-intro-to-microservices.md) | [Course index](../README.md) | [Lesson 6: Intro to ECS →](../02-ecs/06-intro-to-ecs.md) |
 
 ---
 
@@ -14,7 +14,6 @@
 |:---|:---|
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
-| [The big picture](#the-big-picture) | The parts of the lesson and the running example |
 | [1. The problem: software breaks when it moves](#1-the-problem-software-breaks-when-it-moves) | Why "it works on my laptop" is not enough |
 | [2. What a container holds](#2-what-a-container-holds) | The application and everything it needs |
 | [3. Containers versus virtual machines](#3-containers-versus-virtual-machines) | Why containers are lighter |
@@ -24,7 +23,6 @@
 | [Common mix-ups](#common-mix-ups) | Wrong ideas beginners often have |
 | [Test yourself](#test-yourself) | Four quiz questions |
 | [Practical notes](#practical-notes) | Real-world advice |
-| [Recap](#recap) | One line per idea |
 | [My notes / practice](#my-notes--practice) | Hands-on tasks |
 | [FAQ](#faq) | Questions and answers |
 
@@ -150,17 +148,11 @@ With Docker, the build command is `docker build -t python-app -f Dockerfile app`
 
 ---
 
-### The big picture
+### 1. The problem: software breaks when it moves
 
-| Part | Plain words |
-|:---|:---|
-| The problem | Software that works in one place breaks in another. |
-| The container | One package with the application and everything it needs. |
-| Containers versus VMs | VMs each carry a whole OS. Containers share one. |
-| The container host | The machine and OS that run the containers. |
-| Build, push, run | Code becomes an image, the image goes to a registry, hosts run containers from it. |
+#### The running example
 
-**The running example.** My Docker sample app `Python_App` is a tiny Python program. It is one microservice that prints a greeting. This lesson follows it from source code to a running container:
+My Docker sample app `Python_App` is a tiny Python program. It is one microservice that prints a greeting. This lesson follows it from source code to a running container:
 
 ```text
 C:\Projects\Personal\Docker\BuildDockerImage\Python_App\
@@ -174,10 +166,6 @@ C:\Projects\Personal\Docker\BuildDockerImage\Python_App\
 ```python
 print("Pranam from python app!")
 ```
-
----
-
-### 1. The problem: software breaks when it moves
 
 #### The journey of a piece of software
 
@@ -533,19 +521,6 @@ AWS manages the container host. Each Fargate task has its own isolation boundary
 
 ---
 
-### Recap
-
-- Software breaks when it moves because environments differ in versions, security rules, and networks.
-- A container packs the app with its runtime, libraries, and config, so it runs the same everywhere.
-- A container has no kernel of its own. It shares the host's kernel but usually carries OS files.
-- VMs each run a full OS. Containers are smaller, faster to start, and lighter, with weaker isolation.
-- Containers from one image share its read-only files, and each gets its own writable layer.
-- A container host needs a compatible OS and a container engine.
-- Code plus dependencies become an image, the image goes to a registry, and hosts run containers from it.
-- On AWS, the registry is ECR, the host is EC2 or Fargate, and ECS runs the containers.
-
----
-
 ## My notes / practice
 
 These tasks run only on your own computer with Docker Desktop. They do not use AWS and cost nothing.
@@ -642,4 +617,4 @@ On ECS with EC2, containers on one instance do share its kernel, so keep the AMI
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 4: Intro to Microservices](04-intro-to-microservices.md) | [Course index](../README.md) | Lesson 6 (notes not written yet) |
+| [← Lesson 4: Intro to Microservices](04-intro-to-microservices.md) | [Course index](../README.md) | [Lesson 6: Intro to ECS →](../02-ecs/06-intro-to-ecs.md) |

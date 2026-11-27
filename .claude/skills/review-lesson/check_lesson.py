@@ -11,11 +11,9 @@ from pathlib import Path
 REQUIRED_SECTIONS = [
     "### Revision summary",
     "### Words to know",
-    "### The big picture",
     "### Common mix-ups",
     "### Test yourself",
     "### Practical notes",
-    "### Recap",
     "## My notes / practice",
     "## FAQ",
 ]

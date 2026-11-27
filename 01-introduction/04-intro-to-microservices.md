@@ -14,7 +14,6 @@
 |:---|:---|
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
-| [The big picture](#the-big-picture) | The parts of the lesson and the running example |
 | [1. The monolith: one big application](#1-the-monolith-one-big-application) | The traditional way of building an application |
 | [2. Microservices: small services that talk through APIs](#2-microservices-small-services-that-talk-through-apis) | Splitting the application into pieces |
 | [3. The benefits of microservices](#3-the-benefits-of-microservices) | Resilience, flexible scaling, easy deployment, and more |
@@ -23,7 +22,6 @@
 | [Common mix-ups](#common-mix-ups) | Wrong ideas beginners often have |
 | [Test yourself](#test-yourself) | Four quiz questions |
 | [Practical notes](#practical-notes) | Real-world advice |
-| [Recap](#recap) | One line per idea |
 | [My notes / practice](#my-notes--practice) | Hands-on tasks |
 | [FAQ](#faq) | Questions and answers |
 
@@ -136,17 +134,11 @@ AWS defines microservices as small, independent services that communicate over w
 
 ---
 
-### The big picture
+### 1. The monolith: one big application
 
-| Part | Plain words |
-|:---|:---|
-| The monolith | The old way: one big program that holds every feature. |
-| Microservices | The new way: many small programs, each with one job, talking through an API. |
-| The benefits | Failures stay small, busy parts scale alone, and teams release parts on their own. |
-| The costs | More moving parts, network calls, and harder debugging. |
-| The cloud | AWS, Google Cloud, and Azure provide services that run microservices for you. |
+#### The running example
 
-**The running example.** A company has a **customer service application**. Support agents use it all day. It has four parts:
+A company has a **customer service application**. Support agents use it all day. It has four parts:
 
 1. A **web interface**: the pages the agents see in their browser.
 2. A **CRM tool**: looks up and updates customer details.
@@ -154,10 +146,6 @@ AWS defines microservices as small, independent services that communicate over w
 4. A **database**: stores all the customer records.
 
 This lesson follows that one application, first as a monolith and then as microservices.
-
----
-
-### 1. The monolith: one big application
 
 #### What it looks like
 
@@ -498,19 +486,6 @@ Any two of these:
 
 - Teams often split an application too early, before they know which parts change together. Splitting a working monolith later is common and fine.
 - A "distributed monolith" is a set of services that must all be deployed together. It has the costs of microservices with none of the benefits.
-
----
-
-### Recap
-
-- A monolith is one big program, so it breaks, scales, and ships as one piece.
-- Microservices are small programs with one job each, talking through an API.
-- An API is an agreed set of requests and answers, so each service can use any language.
-- Resilience: one failed service stops only its own feature.
-- Flexible scaling: add copies of only the busy service.
-- Easy deployment: replace one service without touching the others, with a rolling, blue/green, canary, or linear release.
-- Microservices cost more to run, debug, and secure, and each one should own its data.
-- On AWS, microservices run in containers on Amazon ECS or as AWS Lambda functions.
 
 ---
 
