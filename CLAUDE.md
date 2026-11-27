@@ -193,3 +193,27 @@ right section plus matching FAQ, mix-up, and test-yourself entries.
   say so in a small table with a "Use it when" column.
 - **Never put real account IDs, access keys, or ARNs** from my account in the notes. Use
   placeholders such as `123456789012`.
+
+---
+
+## 9. My Docker notes: link them, do not re-teach
+
+I finished a Docker course before this one. ECS and Fargate run Docker containers, so many
+lessons build on it. Before writing a lesson, search my Docker notes for the same topic.
+
+- **Notes repo:** `C:\Projects\Personal\Docker\Github\Nirajp82\DockerAndKubernetes`, also on
+  GitHub at https://github.com/nirajp82/DockerAndKubernetes. Topics: Docker overview and the OS
+  kernel, container lifecycle, commands, `docker run` (tags, port mapping, interactive mode),
+  images (Dockerfile, building, environment variables, ENTRYPOINT versus CMD), Docker Compose.
+- **Sample apps:** `C:\Projects\Personal\Docker\BuildDockerImage` has a .NET web API
+  (`MyWebApi/`) and a Python app (`Python_App/`), each with a Dockerfile. Prefer one of these as
+  the running example when a lesson builds, pushes, or runs an image, so I deploy something I
+  already know.
+- **If my Docker notes cover a topic,** write one line and a link instead of explaining it again,
+  then spend the space on what ECS or Fargate adds. Link with the GitHub URL, for example
+  `[Port mapping in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/03_DockerRun/02_PortMapping.md)`,
+  never with a local folder path, because local paths break on GitHub.
+- **Show the mapping** when a Docker idea has an ECS equivalent, for example `docker run -p`
+  versus a task definition's port mappings, or a Compose file versus a task definition with
+  several containers. A two-column table with a "Use it when" column works well.
+- **Read-only.** Never edit, commit to, or push the Docker repo from this project.
