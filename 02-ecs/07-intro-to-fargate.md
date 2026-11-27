@@ -49,62 +49,62 @@ flowchart TD
     class FG fg
 ```
 
-**Why it matters:** With ECS on EC2, your team still sizes, patches, and scales servers. AWS Fargate removes that work: you say how much CPU and memory each task needs, and AWS supplies it.
+**Why it matters:** With ECS on EC2, your team must choose, update, and add servers. With Fargate, AWS does all of that. You only say how much computing power each copy of your app needs.
 
 #### ECS, EKS, and Fargate
 
-ECS and EKS decide which containers run and how many copies. Fargate is one place those containers can run. Fargate is not a third choice next to ECS and EKS: you always pick one orchestrator and one kind of compute.
+ECS and EKS are managers: they decide which containers run and how many copies. Fargate is a place where those containers run. You always pick one manager and one place to run, for example "ECS on Fargate".
 
 | | Amazon ECS | Amazon EKS | AWS Fargate |
 |:---|:---|:---|:---|
-| What it is | AWS's own container orchestrator | Kubernetes, with AWS running the managing part | A serverless compute engine for containers |
-| Its job | Schedules and restarts tasks | Schedules and restarts *pods* (Kubernetes's word for a task) | Supplies CPU and memory with no servers to manage |
-| Works alone? | Yes, on EC2 or Fargate | Yes, on EC2 or Fargate | No, it needs ECS or EKS |
-| Use it when | You run only on AWS and want the simplest setup | Your team already uses Kubernetes or must run on several clouds | You do not want to patch or scale servers |
+| What it is | AWS's own manager for containers | Kubernetes, a popular free manager for containers, set up and run by AWS | Computers that AWS runs for you, out of your sight |
+| Its job | Starts your containers, keeps the right number running, and replaces any that crash | The same job as ECS, using Kubernetes tools | Gives each container the CPU and memory it asked for |
+| Can you use it on its own? | Yes. It runs containers on EC2 servers or on Fargate. | Yes. It runs containers on EC2 servers or on Fargate. | No. ECS or EKS must tell it what to run. |
+| Use it when | You run only on AWS and want the simplest setup | Your team already uses Kubernetes, or must run the same setup on other clouds | You do not want to look after servers |
 
 #### What Fargate is
 
-AWS Fargate is a serverless compute engine for containers. You never set up (*provision*), patch, or scale the servers underneath. You only define what each container needs. You set CPU and memory for each *task* (one or more containers that run together), and AWS runs the task on its own capacity. Each task gets its own kernel and its own network interface.
+With Fargate you never see, set up, or update a server. You tell AWS how much CPU and memory each *task* needs. A task is one running copy of your app: one container, or a few containers that run together. AWS finds a computer for the task and starts it. Each task runs alone and never shares a computer's operating system with another task.
 
-#### Sizing and running a Fargate task
+#### Sizing a Fargate task
 
-| Setting | What to know |
+| Setting | What it means |
 |:---|:---|
-| CPU and memory | You pick a pair from a fixed list, from 0.25 vCPU with 512 MiB up to 4 vCPU with 30 GB for common sizes. Larger sizes are Linux only. Windows tasks need at least 1 vCPU. |
-| Network mode | Fargate tasks must use `awsvpc`, so each task gets its own network interface and private IP address. |
-| Temporary storage | Each task gets 20 GiB by default. You can raise it to 200 GiB and pay for the extra. |
+| CPU and memory | You choose from a fixed menu of sizes. The smallest is a quarter of one CPU (0.25 vCPU) with 512 MiB of memory. A common large size is 4 vCPU with 30 GB. Bigger sizes work only for Linux. Windows tasks need at least 1 vCPU. |
+| Network | Each task gets its own private IP address in your VPC (your private network on AWS), like a small computer of its own. Fargate always works this way. The setting is called the `awsvpc` network mode. |
+| Disk space | Each task gets 20 GiB of scratch disk, which is wiped when the task stops. You can raise it to 200 GiB and pay for the extra. |
 
 #### EC2 versus Fargate
 
 | | ECS on EC2 | ECS on Fargate |
 |:---|:---|:---|
-| Who runs the servers | You | AWS; you never see them |
-| Patching and AMI updates | You | AWS |
-| What you size | Instance type and number of instances | CPU and memory per task |
-| Scaling the servers | An Auto Scaling group | Nothing to scale; AWS supplies capacity per task |
-| What you pay for | Each instance, per second, used or idle | Each task's reserved vCPU and memory, per second from the start of the image pull, 1-minute minimum (5 for Windows), plus storage above 20 GiB |
-| GPUs, privileged containers, custom AMI, SSH to host | Yes | No |
-| Use it when | Load is steady and you can keep instances busy, or you need GPUs or host access. | You want no server work, or load goes up and down. |
+| Who looks after the servers | You | AWS. You never see the servers. |
+| Updating the operating system | You, by updating the server's starting image (the *AMI*, Amazon Machine Image) | AWS |
+| What you choose the size of | The server type and the number of servers | The CPU and memory of each task |
+| Adding servers when busy | You set up an Auto Scaling group, an AWS feature that adds and removes servers | Not needed. AWS finds room for each task. |
+| What you pay for | Each server, per second, whether it is busy or idle | Each task's CPU and memory, per second, from the moment AWS starts downloading its image. The minimum is 1 minute (5 minutes for Windows). |
+| Graphics cards (GPUs), logging in to the server, or full control of the server | Yes | No |
+| Use it when | The load stays about the same all day and keeps the servers busy, or you need GPUs or server access. | You do not want server work, or the load goes up and down. |
 
 #### Ways to pay less
 
-| Option | Discount | The catch | Use it when |
+| Option | How much cheaper | The catch | Use it when |
 |:---|:---|:---|:---|
-| Compute Savings Plan | Up to 50% on Fargate (up to 66% on EC2) | You commit to a fixed dollar amount per hour for 1 or 3 years | The workload will run for years. |
-| Fargate Spot | Up to 70% off Fargate prices | AWS can stop a task with a two-minute warning | The task can be stopped and retried, such as a batch job. |
+| Compute Savings Plan | Up to 50% on Fargate, up to 66% on EC2 | You promise to spend a fixed amount every hour for 1 or 3 years. | The app will run for years. |
+| Fargate Spot | Up to 70% on Fargate | AWS can stop your task after a two-minute warning. | The task can stop and start again safely, such as a nightly report job. |
 
-Compute Savings Plans cover EC2, Fargate, and Lambda in any region. On Fargate, the discount applies to vCPU and memory, not to the Windows license fee. EC2 Instance Savings Plans give up to 72% off, but only for one EC2 instance family in one region, and never for Fargate. Longer terms and more money paid up front give bigger discounts. The payment options are All Upfront, Partial Upfront (at least half), and No Upfront.
+A Compute Savings Plan also covers AWS Lambda, in every region. A 3-year term saves more than 1 year, and paying more up front saves more. A different plan, the EC2 Instance Savings Plan, gives up to 72% off. It covers only one family of EC2 servers in one region, and never covers Fargate.
 
-**Warning:** You pay the agreed hourly amount for the whole term, even if you stop running containers.
+**Warning:** With a Savings Plan, you pay the promised hourly amount for the whole term, even if you stop running containers.
 
-#### Fargate Spot interruptions
+#### What happens when AWS takes a Spot task back
 
-1. AWS needs the capacity back. ECS sends the task a `SIGTERM` signal and an EventBridge event. This is the two-minute warning.
-2. The app has up to two minutes to finish its work and save its state.
-3. ECS stops the task with `SIGKILL` once the container's `stopTimeout` runs out. The default is 30 seconds and the maximum is 120 seconds, so set 120 to use the full warning.
-4. The stopped task shows the stop code `SpotInterruption`. A service then starts a replacement when Spot capacity is free.
+1. AWS needs the computer back. ECS sends your container a "please shut down" signal called `SIGTERM`, the same signal `docker stop` sends. ECS also posts a message to Amazon EventBridge, an AWS service that passes events on to your code.
+2. Your app has up to two minutes to finish its current work and save its progress.
+3. If the app is still running when time is up, ECS force-stops it with a signal called `SIGKILL`. The container's `stopTimeout` setting sets how long ECS waits: 30 seconds by default and 120 seconds at most. Set it to 120 to use the full two minutes.
+4. The stopped task shows the reason `SpotInterruption`. If an ECS service owns the task, the service starts a new copy when spare computers are free.
 
-Fargate Spot runs Linux tasks only, on x86 or ARM. It does not run Windows containers.
+Fargate Spot runs Linux tasks only, not Windows.
 
 #### Splitting tasks between Fargate and Fargate Spot
 
@@ -182,7 +182,19 @@ One strategy can use Fargate providers or EC2 providers, never both. So one serv
 
 #### The running example
 
-You run the MyWebApi .NET web API from your Docker practice. Its image, `my-web-api`, is in Amazon ECR in `us-east-1`. Normally you run 3 copies. At lunchtime traffic triples, so you need 9. At night 2 are enough. You also have a nightly batch job that rebuilds reports.
+This lesson follows one made-up project from start to finish. Every example below uses it.
+
+| Part | What it is, in plain words |
+|:---|:---|
+| The app | MyWebApi, the small .NET web API from your Docker practice. A web API is a program that answers requests from websites and phone apps. |
+| The image | You already packed MyWebApi into a Docker image named `my-web-api` ([building an image in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_03_Docker_CreateImage.md)). |
+| Where the image is stored | In Amazon ECR, AWS's online store for Docker images, like Docker Hub but private to your AWS account. |
+| Where it all runs | In the AWS region `us-east-1`, which is AWS's group of data centres in North Virginia, USA. |
+| Copies of the app | You run several copies of MyWebApi at once, so one busy or broken copy does not stop users. You run 3 copies during a normal day. |
+| Busy and quiet times | At lunchtime, three times as many users arrive, so you run 9 copies. At night few users come, so 2 copies are enough. |
+| A second program | A report job that runs once each night, builds the day's reports, and then stops. A program that runs, finishes, and stops like this is called a *batch job*. |
+
+The number of copies changes during the day. That matters for cost, which section 2 compares.
 
 #### ECS, EKS, and Fargate: who does what
 
@@ -214,11 +226,11 @@ Compare the two launch types to places to stay. EC2 is renting an apartment: you
 | Keep the image small so tasks start fast | You | You |
 | Write the app to start, stop, and log correctly | You | You |
 
-The last two rows matter more on Fargate. Each task starts on fresh capacity and pulls its image from ECR, and billing starts when the pull starts. A large image means slower starts and a bigger bill.
+The last two rows matter more on Fargate. Every new task starts on a fresh computer, so AWS must download your image from ECR each time. Billing starts when that download starts. A large image takes longer to download, so the task starts slower and costs more.
 
 #### Sizing a task
 
-On Fargate, you pick a CPU and memory pair for each task from a fixed list. Some common pairs:
+On Fargate, you pick a CPU and memory pair for each task from a fixed menu. ECS measures CPU in *CPU units*: 1024 units equal one whole virtual CPU (vCPU). Some common pairs:
 
 | Task CPU (CPU units) | vCPU | Memory choices |
 |:---|:---|:---|
@@ -230,16 +242,16 @@ On Fargate, you pick a CPU and memory pair for each task from a fixed list. Some
 
 Larger sizes (8 vCPU and up) exist for Linux tasks only. Windows tasks need at least 1 vCPU. See [Fargate task CPU and memory](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html) for the full list.
 
-For MyWebApi, 0.5 vCPU and 1 GB is a reasonable first guess. You measure the real usage later in CloudWatch and adjust.
+For MyWebApi, half a CPU (0.5 vCPU) and 1 GB of memory is a sensible first guess. Later you check how much it really uses in Amazon CloudWatch, AWS's monitoring service, and change the size.
 
 #### What else is different on Fargate
 
 | Topic | On Fargate |
 |:---|:---|
-| Network | Tasks must use the `awsvpc` network mode. Each task gets its own network interface and private IP address in your VPC subnet. |
-| Disk | Each task gets 20 GiB of temporary storage by default. You can raise it to 200 GiB, and pay for the extra. |
-| Isolation | Each task runs in its own isolated environment with its own kernel. Tasks never share a kernel with other tasks. |
-| Not supported | GPUs, privileged containers, SSH access to the host, and custom AMIs. |
+| Network | Each task gets its own network card and private IP address inside your VPC (your private network on AWS). This setting is called the `awsvpc` network mode, and Fargate requires it. |
+| Disk | Each task gets 20 GiB of scratch disk, which is wiped when the task stops. You can raise it to 200 GiB and pay for the extra. |
+| Isolation | Each task runs in its own sealed-off space with its own operating system core (the *kernel*). Tasks never share a kernel, so one task cannot see another. |
+| Not supported | Graphics cards (GPUs), containers with full control of the server (*privileged* containers), logging in to the server with SSH, and your own server images (custom AMIs). |
 
 > **Remember this:** On Fargate you size tasks, not servers.
 
