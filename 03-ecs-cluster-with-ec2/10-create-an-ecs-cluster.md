@@ -191,7 +191,9 @@ sequenceDiagram
     participant Agent as ECS agent on the host
     participant ECS as Amazon ECS service
     ASG->>Host: Start from the launch template
-    Host->>Agent: Boot: user data writes<br/>ECS_CLUSTER=ECSDemo to /etc/ecs/ecs.config
+    Host->>Host: User data writes<br/>ECS_CLUSTER=ECSDemo to /etc/ecs/ecs.config
+    Host->>Agent: The ecs service starts the agent
+    Agent->>Agent: Read /etc/ecs/ecs.config
     Agent->>ECS: Register me in ECSDemo<br/>(through the NAT gateway, using ecsInstanceRole)
     ECS-->>Agent: Registered as a container instance
 ```

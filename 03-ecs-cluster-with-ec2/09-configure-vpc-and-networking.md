@@ -134,7 +134,7 @@ flowchart LR
     IGW <--> PUB2
     PRI1 -- "outbound only, via NAT gateway" --> PUB1
     PRI2 -- "outbound only, via NAT gateway" --> PUB1
-    IGW --> ECS
+    IGW -->|"out to public AWS endpoints"| ECS
     classDef pub fill:#1f6feb,stroke:#58a6ff,color:#ffffff
     classDef pri fill:#3d444d,stroke:#8b949e,color:#ffffff
     classDef aws fill:#8957e5,stroke:#bc8cff,color:#ffffff

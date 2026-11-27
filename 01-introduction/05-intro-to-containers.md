@@ -195,24 +195,25 @@ flowchart LR
         V3["App 3 + Full OS"]
         V4["App 4 + Full OS"]
         HV["Hypervisor<br/>(VMware ESXi or Hyper-V)"]
-        V1 & V2 & V3 & V4 --> HV
+        V1 & V2 & V3 & V4 -->|"each runs on"| HV
     end
     subgraph CTS["In containers: one shared kernel"]
-        direction TB
-        C1["App 1"]
-        C2["App 2"]
-        C3["App 3"]
-        C4["App 4"]
-        ENG["Container engine (Docker)"]
-        OS["One operating system and kernel"]
-        C1 & C2 & C3 & C4 --> ENG --> OS
+        subgraph OS["One operating system and kernel, shared by all four apps"]
+            direction TB
+            ENG["Container engine (Docker)"]
+            C1["App 1"]
+            C2["App 2"]
+            C3["App 3"]
+            C4["App 4"]
+            ENG -->|"starts and manages"| C1 & C2 & C3 & C4
+        end
     end
     classDef os fill:#cf222e,stroke:#ff7b72,color:#ffffff
     classDef ct fill:#1a7f37,stroke:#3fb950,color:#ffffff
     classDef base fill:#1f6feb,stroke:#58a6ff,color:#ffffff
     class V1,V2,V3,V4 os
     class C1,C2,C3,C4 ct
-    class HV,ENG,OS base
+    class HV,ENG base
 ```
 
 Four VMs spend four operating systems' worth of memory, CPU, and disk before any app runs. Four containers share one kernel and add only their own files.
