@@ -357,7 +357,7 @@ The course says many companies move to microservices at the same time as they mo
 
 #### How AWS defines microservices
 
-AWS describes microservices as an architectural approach to building software. In AWS's words, "an application is built as independent components that run each application process as a service," and "each service performs a single function" ([AWS: What are microservices?](https://aws.amazon.com/microservices/)). The course slide sums this up as:
+AWS describes microservices as an architectural approach to building software. In AWS's words, "an application is built as independent components that run each application process as a service." AWS adds that "each service performs a single function" ([AWS: What are microservices?](https://aws.amazon.com/microservices/)). The course slide sums this up as:
 
 - An architectural approach to software development.
 - Software made of small, independent services.
@@ -437,7 +437,12 @@ The services only talk through the API, using HTTP requests and JSON answers. Ne
 <details>
 <summary>4. Name two costs of microservices that a monolith does not have.</summary>
 
-Any two of these: calls between services go over the network, so they are slower and can fail; debugging means tracing a request across several services; there are more programs to deploy, monitor, and secure; and data is split across services.
+Any two of these:
+
+- Calls between services go over the network, so they are slower and can fail.
+- Debugging means tracing one request across several services.
+- There are more programs to deploy, monitor, and secure.
+- Data is split across services.
 </details>
 
 ---
