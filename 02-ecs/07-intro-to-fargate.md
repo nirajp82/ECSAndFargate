@@ -106,16 +106,27 @@ Compute Savings Plans cover EC2, Fargate, and Lambda in any region. On Fargate, 
 
 Fargate Spot runs Linux tasks only, on x86 or ARM. It does not run Windows containers.
 
-#### Capacity provider strategies
+#### Splitting tasks between Fargate and Fargate Spot
 
-A cluster lists the capacity providers it can use. `FARGATE` and `FARGATE_SPOT` are built in. The cluster's *default strategy* decides where tasks go when you do not choose.
+Every Fargate cluster has two built-in sources of computing power (*capacity providers*):
 
-| Setting | What it is | Allowed values |
+| Capacity provider | Price | Risk |
 |:---|:---|:---|
-| `base` | The minimum number of tasks that run on one provider first. Only one provider in a strategy can have a base. | 0 to 100,000. Default 0. |
-| `weight` | The share of the remaining tasks each provider gets. | 0 to 1,000. Weight 0 gets no tasks. |
+| `FARGATE` | Full price | AWS never stops your task to take the capacity back. |
+| `FARGATE_SPOT` | Up to 70% cheaper | AWS can stop your task after a two-minute warning. |
 
-One strategy can hold up to 20 providers, but never Fargate and EC2 providers together. A service runs on Fargate or on EC2, not a mix. The command `aws ecs put-cluster-capacity-providers` replaces a cluster's whole provider list, so include every provider you want to keep.
+A *capacity provider strategy* is the rule that says how many of a service's tasks go to each provider. It uses two numbers:
+
+| Number | What it means | Example |
+|:---|:---|:---|
+| `base` | A fixed number of tasks that always go to one provider first. Only one provider can have a base. | `base` 2 on `FARGATE`: the first 2 tasks always run at full price, so they are never interrupted. |
+| `weight` | How the tasks after the base are shared out, as a ratio. A provider with weight 0 gets none. | Weight 1 on each provider: the remaining tasks split half and half. |
+
+Worked example: a service runs 10 tasks with `base` 2 on `FARGATE` and weight 1 on each provider. The first 2 tasks go to `FARGATE`. The other 8 split 4 and 4. In total, 6 tasks run on `FARGATE` and 4 run on `FARGATE_SPOT`. If AWS takes all the Spot capacity back, 6 tasks keep running.
+
+One strategy can use Fargate providers or EC2 providers, never both. So one service runs on Fargate or on EC2, not on a mix.
+
+**Warning:** `aws ecs put-cluster-capacity-providers` replaces a cluster's whole list of providers. Any provider you leave out of the command is removed.
 
 #### When to use each option
 
@@ -124,14 +135,14 @@ One strategy can hold up to 20 providers, but never Fargate and EC2 providers to
 | ECS on EC2 | Load is steady and fills the instances, or you need GPUs or host access. | A service that runs 20 copies all day. |
 | ECS on Fargate | You want no server work, or load goes up and down. | A web API that runs 3 copies, 9 at lunch, and 2 at night. |
 | Fargate Spot | The task can stop and restart without harm. | A nightly report job that saves its progress. |
-| Base on `FARGATE` plus Spot by weight | A service must stay up but you want Spot savings on extra copies. | Base 2 on `FARGATE`, then weight 1 each on `FARGATE` and `FARGATE_SPOT`. |
+| Mix `FARGATE` and `FARGATE_SPOT` | A service must stay up, but you want Spot savings on the extra copies. | `base` 2 on `FARGATE` and weight 1 on each: 10 tasks become 6 on `FARGATE` and 4 on Spot. |
 | Compute Savings Plan | You will run EC2, Fargate, or Lambda steadily for 1 or 3 years. | A production platform that will run for years. |
 
 #### Key takeaways
 
 - **A manager asks whether Fargate is always cheaper than EC2:** No. Fargate costs more for steady load that keeps EC2 instances busy. It wins for spiky load and saves the team server work.
 - **A batch job runs nightly and can be retried:** Run it on Fargate Spot for up to 70% off, and make it handle `SIGTERM`.
-- **A web service must survive Spot interruptions:** Give `FARGATE` a base for the minimum copies you need. Split the extra copies between `FARGATE` and `FARGATE_SPOT` by weight.
+- **A web service must survive Spot interruptions:** Set a `base` on `FARGATE` equal to the minimum number of copies the service needs. Then give both providers a weight, so the extra copies are shared with the cheaper `FARGATE_SPOT`.
 
 ---
 
@@ -332,6 +343,8 @@ The stopped task shows the stop code `SpotInterruption`. The container's `stopTi
 
 #### Providers in a cluster
 
+Fargate gives you two ways to pay for the same task. Regular Fargate is full price and never interrupted. Fargate Spot is cheaper but can be stopped. A service can use both at once. Think of a shop that always keeps 2 permanent staff on shift. It fills extra shifts with cheaper temporary staff who may be called away.
+
 A cluster lists the capacity providers it can use. For Fargate, two are built in: `FARGATE` and `FARGATE_SPOT`. A cluster can also list Auto Scaling group providers for EC2 ([Lesson 6](06-intro-to-ecs.md#4-scaling-the-ec2-instances)). The cluster's *default capacity provider strategy* decides where a task goes when you do not choose.
 
 #### Base and weight
@@ -343,14 +356,21 @@ A strategy uses two numbers per provider:
 | `base` | How many tasks run on this provider first, before weights apply. Only one provider in a strategy can have a base. | 0 to 100,000. Default 0. |
 | `weight` | The share of the remaining tasks this provider gets, relative to the others. | 0 to 1,000. A provider with weight 0 gets no tasks. |
 
-Worked example for MyWebApi at the lunchtime peak of 9 copies:
+Worked example: on a busy day MyWebApi scales to 10 copies, with `base` 2 on `FARGATE` and weight 1 on each provider.
 
-| Provider | base | weight | Tasks placed |
-|:---|:---|:---|:---|
-| `FARGATE` | 2 | 1 | 2 from the base, plus about half of the other 7 |
-| `FARGATE_SPOT` | 0 | 1 | About half of the other 7 |
+```mermaid
+flowchart TD
+    A["The service needs 10 tasks"] --> B["Step 1, base:<br/>the first 2 tasks go to FARGATE"]
+    B --> C["Step 2, weight 1 to 1:<br/>the other 8 tasks split evenly"]
+    C --> D["FARGATE: 2 + 4 = 6 tasks<br/>full price, never interrupted"]
+    C --> E["FARGATE_SPOT: 4 tasks<br/>cheaper, can be stopped"]
+    classDef step fill:#3d444d,stroke:#8b949e,color:#ffffff
+    classDef result fill:#1f6feb,stroke:#58a6ff,color:#ffffff
+    class A,B,C step
+    class D,E result
+```
 
-The 2 base copies always run on regular Fargate, so a Spot interruption never takes the API down. The other 7 copies split about evenly, which cuts the bill for most of the peak.
+The 2 base copies always run on regular Fargate, so a Spot interruption never takes the API down. A higher weight on `FARGATE_SPOT` saves more money but puts more tasks at risk.
 
 #### What cannot mix
 
