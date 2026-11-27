@@ -17,15 +17,20 @@ I will paste a lesson's video transcript and/or written text, sometimes with scr
 3. **Check facts that must be exact** (commands, settings, numbers, steps, version-specific
    behaviour) against the official AWS documentation (https://docs.aws.amazon.com/ecs/ for ECS and Fargate). Do not guess.
    If the course is wrong or out of date, write the correct fact from the documentation, using
-   the correct terms. Do not call out the course's mistake in the notes: no "the video says X,
-   but actually Y" lines or warnings. Tell me about it only in the reply (section 7).
-4. **Write the file** using the template in section 5.
-5. **Save images** I paste to `images/NN-short-name.png` and embed them. If the lesson mentions
+   the correct terms.
+4. **The notes are a standalone reference guide, not a commentary on the course.** Never mention
+   the course, the video, the slides, the study guide, or the instructor in a lesson note. That
+   means no "the course says", "the video shows", "the slides list", "the course does not
+   mention", "from AWS, not the course", or "later in this course", and no warnings about course
+   mistakes. State each fact plainly, and add missing details as normal content. For a pointer
+   forward, write "a later lesson". Course differences go only in the reply (section 7).
+5. **Write the file** using the template in section 5.
+6. **Save images** I paste to `images/NN-short-name.png` and embed them. If the lesson mentions
    an image I did not paste, leave `<!-- IMAGE: caption -> images/NN-name.png -->` and ask me for it.
-6. **Update links:** the course `README.md` lesson table (link it, mark it Done), and the
+7. **Update links:** the course `README.md` lesson table (link it, mark it Done), and the
    "Next" link in the previous lesson's header and footer.
-7. **Commit** when a lesson is finished, with a short message naming the lesson, and push if the repo has a remote. Do not ask first.
-8. **Reply briefly** (section 7).
+8. **Commit** when a lesson is finished, with a short message naming the lesson, and push if the repo has a remote. Do not ask first.
+9. **Reply briefly** (section 7).
 
 ---
 
@@ -34,8 +39,8 @@ I will paste a lesson's video transcript and/or written text, sometimes with scr
 Write for a beginner, as if explaining to a friend.
 
 - Short sentences, under about 20 words. One idea per sentence. Everyday words.
-- **Plain idea first, course term second:** "The app keeps a copy nearby so it loads faster
-  (the course calls this *caching*)." Never lead with jargon.
+- **Plain idea first, technical term second:** "The app keeps a copy nearby so it loads faster
+  (this is called *caching*)." Never lead with jargon.
 - **Define every technical term** the first time it appears.
 - **Explain why, not just what.**
 - Numbered lists for steps. Bullets or tables for options.
@@ -226,4 +231,4 @@ lessons build on it. Before writing a lesson, search my Docker notes for the sam
 When I say "review the page", "review the lesson", or "review lesson N", use the `review-lesson` skill
 (`.claude/skills/review-lesson/`). It reads this file fresh, runs `check_lesson.py` for the mechanical rules,
 re-reads the whole page as a beginner against every section above, fixes what is wrong, commits, and reports.
-Also run the review on every new lesson before step 7 (commit) of the workflow.
+Also run the review on every new lesson before step 8 (commit) of the workflow.

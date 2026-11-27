@@ -184,10 +184,20 @@ def check(path: Path):
     for n, l in prose:
         if re.search(r"\b(WARNING|Caution|CAUTION)\b", l) or re.search(r"\*\*Warning\*\*(?!:)", l):
             add("ERROR", "warnings", f"Line {n}: write warnings as '**Warning:**'.")
-        # Course corrections are not called out in the notes: just state the correct fact.
-        if re.search(r"\*\*Warning:\*\*\s*The (video|course|slides?|lecture|instructor)\b", l) or \
-           re.search(r"\b(the (video|course|slides?|lecture|instructor) (says|said|shows?|claims?)\b.*\b(not accurate|wrong|incorrect|out of date|outdated|instead|opposite|blurs|mixes)\b)", l, re.I):
-            add("ERROR", "course-callout", f"Line {n}: do not call out what the course got wrong; state the correct fact plainly.")
+
+    # 11b. The note is a standalone reference guide: never mention the course, video, slides, and so on.
+    #      Checks every line (headings and tables too), except the header line and navigation tables.
+    course_ref = re.compile(
+        r"\b(the|this|that) (course|video|lecture|slides?|study guide|instructor)\b"
+        r"|\b(course|video|lecture|instructor)'s\b"
+        r"|\bnot the course\b|\bin (the|this) course\b", re.I)
+    for n, l in enumerate(lines, 1):
+        if l.startswith("**Course:**") or "Course index" in l:
+            continue
+        m = course_ref.search(l)
+        if m:
+            add("ERROR", "course-ref", f"Line {n}: mentions the course ('{m.group(0)}'). "
+                "State the fact plainly; write 'a later lesson' for pointers.")
 
     # 12. Code fences: language set, no ASCII box art
     fence_open = False

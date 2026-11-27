@@ -132,7 +132,7 @@ With Docker, the build command is `docker build -t python-app -f Dockerfile app`
 | Hypervisor | The software that runs VMs on a physical server. VMware ESXi and Microsoft Hyper-V are examples. |
 | vSphere | VMware's product for managing ESXi hosts and their VMs. |
 | Kernel | The core of an operating system. It talks to the hardware and shares memory and CPU between programs. |
-| Container engine | Software that builds images and starts, stops, and removes containers. Docker is one. The course also calls it the container runtime. |
+| Container engine | Software that builds images and starts, stops, and removes containers. Docker is one. It is also called the container runtime. |
 | Container host | The machine, physical or virtual, that runs the container engine and the containers. |
 | Container host OS | The operating system on the container host. |
 | Image (container image) | A read-only template that holds the application and its dependencies. Containers start from it. |
@@ -160,7 +160,7 @@ With Docker, the build command is `docker build -t python-app -f Dockerfile app`
 | The container host | The machine and OS that run the containers. |
 | Build, push, run | Code becomes an image, the image goes to a registry, hosts run containers from it. |
 
-**The running example.** My Docker course's `Python_App` is a tiny Python program. It is one microservice that prints a greeting. This lesson follows it from source code to a running container:
+**The running example.** My Docker sample app `Python_App` is a tiny Python program. It is one microservice that prints a greeting. This lesson follows it from source code to a running container:
 
 ```text
 C:\Projects\Personal\Docker\BuildDockerImage\Python_App\
@@ -196,7 +196,7 @@ Each environment can be a different kind of machine. It might be a physical serv
 
 #### What goes wrong
 
-The course names three kinds of difference between environments:
+Environments differ in three main ways:
 
 | Difference | Example |
 |:---|:---|
@@ -257,7 +257,7 @@ The image above still holds Ubuntu's *files*, such as its package manager and sh
 
 ### 3. Containers versus virtual machines
 
-[Docker versus VMs in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_01_DockerOverview.md) already has the full comparison table. This section adds the course's diagrams and what ECS changes.
+[Docker versus VMs in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_01_DockerOverview.md) already has the full comparison table. This section adds diagrams and what ECS changes.
 
 #### Four applications on VMs
 
@@ -352,13 +352,13 @@ A container host is the machine that runs the containers. It can be a physical s
 1. **A compatible operating system**, the container host OS. Linux containers need a Linux kernel. Windows containers need a Windows host.
 2. **A container engine**, such as Docker, installed on that OS.
 
-The course says the standard OS "must be declared." This means your team picks one operating system for its container hosts and installs it the same way on all of them.
+Your team should declare a standard operating system. This means your team picks one operating system for its container hosts and installs it the same way on all of them.
 
-#### Photon OS, in the course's VMware example
+#### Photon OS, a container host OS for VMware
 
-The course mentions Photon OS. Photon OS is VMware's small Linux operating system. VMware describes it as delivering "just enough of a Linux operating system to efficiently run containers" ([Photon OS](https://vmware.github.io/photon/)). A company that runs VMware vSphere can create VMs with Photon OS. Those VMs then act as container hosts.
+Photon OS is VMware's small Linux operating system. VMware describes it as delivering "just enough of a Linux operating system to efficiently run containers" ([Photon OS](https://vmware.github.io/photon/)). A company that runs VMware vSphere can create VMs with Photon OS. Those VMs then act as container hosts.
 
-This course uses AWS, so you will not use Photon OS. The AWS equivalents are in section 6.
+On AWS, you will not use Photon OS. The AWS equivalents are in section 6.
 
 ---
 
@@ -366,7 +366,7 @@ This course uses AWS, so you will not use Photon OS. The AWS equivalents are in 
 
 #### The five ingredients
 
-The course's slide names five pieces. Here they are with the Python app:
+Five pieces take you from source code to a running container. Here they are with the Python app:
 
 | Piece | Plain meaning | In the Python app |
 |:---|:---|:---|
@@ -403,7 +403,7 @@ sequenceDiagram
    docker build -t python-app -f Dockerfile app
    ```
 
-4. **The developer pushes the image to a registry.** Pushing uploads the image so other machines can download it. [Publishing an image in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_01_Introduction.md) shows the Docker Hub steps. Pushing to Amazon ECR comes later in this course.
+4. **The developer pushes the image to a registry.** Pushing uploads the image so other machines can download it. [Publishing an image in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_01_Introduction.md) shows the Docker Hub steps. Pushing to Amazon ECR is covered in a later lesson.
 5. **A container host runs containers from the image.** Any host with a container engine pulls the image and starts it. One image can start many identical containers.
 
    ```powershell
@@ -427,7 +427,7 @@ An image is like a cake mould. A container is a cake made from it. You make the 
 
 ### 6. How this maps to ECS and Fargate
 
-The course does not cover this yet, but it is useful to know where each piece lives on AWS.
+Each general piece has an AWS equivalent.
 
 #### The AWS name for each piece
 

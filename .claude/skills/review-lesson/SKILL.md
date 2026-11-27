@@ -35,7 +35,7 @@ ASCII box art, account IDs and access keys, local-path links, practice cleanup, 
 Read every line from top to bottom. The script cannot judge these, so check each one by reading:
 
 **Plain English (CLAUDE.md section 2)**
-- Plain idea first, course term second. No sentence leads with jargon.
+- Plain idea first, technical term second. No sentence leads with jargon.
 - Every technical term is defined the first time it appears, and appears in "Words to know".
 - Every step names who does it: you, AWS, ECS, the browser, the container host.
 - No vague "it", "this", or "that" where the thing is not obvious. Name the thing.
@@ -64,9 +64,11 @@ Read every line from top to bottom. The script cannot judge these, so check each
 **Facts and AWS rules (sections 1 and 8)**
 - Exact facts (commands, flags, numbers, limits, version behaviour) match the official docs. Re-check any you doubt
   against https://docs.aws.amazon.com/ (use the web-fetch agent if you have no fetch tool).
-- The notes state the correct fact with the correct terms. Remove any line that calls out what the course, video, or
-  slides got wrong ("The video says X, but..."), and rewrite it as a plain correct statement. List such fixes in the report.
-  `**Warning:**` is only for real risks (cost, security, data loss, end of support), never for course corrections.
+- The note is a standalone reference guide. It never mentions the course, video, slides, study guide, or instructor:
+  not what they say, show, or list, not what they leave out ("the course does not mention"), not "from AWS, not the
+  course", and not "later in this course" (write "a later lesson"). Rewrite each such line as a plain statement of the
+  fact, with the correct terms, and list the rewrites in the report. Headings follow the same rule.
+- `**Warning:**` is only for real risks (cost, security, data loss, end of support), never for course corrections.
 - Console steps also show the AWS CLI command, with each flag explained.
 - Every practice task ends with exact cleanup steps; anything billable has a `**Warning:**`.
 - Each AWS piece names its service (ECS, ECR, IAM, VPC, ELB, CloudWatch) and where it lives.

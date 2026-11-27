@@ -18,7 +18,7 @@
 | [1. The monolith: one big application](#1-the-monolith-one-big-application) | The traditional way of building an application |
 | [2. Microservices: small services that talk through APIs](#2-microservices-small-services-that-talk-through-apis) | Splitting the application into pieces |
 | [3. The benefits of microservices](#3-the-benefits-of-microservices) | Resilience, flexible scaling, easy deployment, and more |
-| [4. The costs the course does not mention](#4-the-costs-the-course-does-not-mention) | What you give up, and when a monolith is the better choice |
+| [4. The costs of microservices](#4-the-costs-of-microservices) | What you give up, and when a monolith is the better choice |
 | [5. Microservices in the cloud](#5-microservices-in-the-cloud) | Where ECS, Lambda, and other clouds fit |
 | [Common mix-ups](#common-mix-ups) | Wrong ideas beginners often have |
 | [Test yourself](#test-yourself) | Four quiz questions |
@@ -81,6 +81,15 @@ A microservice is a small program that does one job, such as customer records or
 - You must deploy, monitor, and secure many programs instead of one.
 - Each service should own its own data. A shared database ties the services back together.
 
+#### Ways to release a new version of one service
+
+A new version of one service runs next to the old one while requests move over. A load balancer, such as AWS Elastic Load Balancing (ELB), decides which version gets each request. Amazon ECS supports four deployment strategies.
+
+- **Use a rolling update** for the simplest release. ECS replaces old copies with new ones a few at a time. For example, six copies of a service are swapped two at a time.
+- **Use a blue/green deployment** when you need a clean switch and a fast way back. A full new copy (green) runs next to the old one (blue). All requests then move to green at once.
+- **Use a canary deployment** when a few real users should try the new version first. For example, 10% of requests go to version 2, then all of them once it works.
+- **Use a linear deployment** for a slow, steady move. For example, 10% more requests move to version 2 every few minutes.
+
 #### Microservices in the cloud
 
 AWS defines microservices as small, independent services that communicate over well-defined APIs. It says they make applications easier to scale and faster to develop. On AWS, you run microservices in containers with Amazon ECS, or as functions with AWS Lambda. Google Cloud offers Google Kubernetes Engine (GKE), and Microsoft Azure offers Azure Kubernetes Service (AKS).
@@ -115,9 +124,15 @@ AWS defines microservices as small, independent services that communicate over w
 | Resilience | The ability to keep working when one part fails. |
 | Container | A package that holds a program and everything it needs to run. [Lesson 5](05-intro-to-containers.md) covers containers. |
 | Container orchestration | Software that starts, stops, places, and restarts containers for you across many machines. |
-| Amazon ECS (Elastic Container Service) | The AWS service that runs and manages containers. This course is about ECS. |
+| Amazon ECS (Elastic Container Service) | The AWS service that runs and manages containers. |
 | AWS Lambda | An AWS service that runs a small piece of your code when something triggers it, with no server for you to manage. |
 | Kubernetes | A popular open-source container orchestration system. |
+| Load balancer | A service that spreads incoming requests across the running copies of a program. On AWS, this is Elastic Load Balancing (ELB). |
+| Deployment strategy | The plan for replacing the old version of a service with the new one. |
+| Rolling update | A release that replaces old copies with new copies a few at a time. |
+| Blue/green deployment | A release that runs a full new copy (green) next to the old one (blue), then moves all requests to green at once. |
+| Canary deployment | A release that sends a small share of requests to the new version first, then all of them once it works. |
+| Linear deployment | A release that moves requests to the new version in equal steps over time. |
 
 ---
 
@@ -169,7 +184,7 @@ flowchart TB
 
 #### Why it causes problems
 
-The study guide lists four drawbacks:
+A monolith has four main drawbacks:
 
 | Drawback | What it means in the customer service app |
 |:---|:---|
@@ -205,7 +220,7 @@ The diagram gives each service its own data. Section 4 explains why AWS recommen
 
 #### What an API call looks like
 
-The course says the API is "a common language that all the microservices speak." Here is a concrete example. The web interface needs customer 42's details, so it sends this HTTP request to the CRM service:
+The API is the common language that all the microservices speak. Here is a concrete example. The web interface needs customer 42's details, so it sends this HTTP request to the CRM service:
 
 ```text
 GET http://crm-service/customers/42
@@ -239,7 +254,7 @@ This works as long as both follow the API.
 
 ### 3. The benefits of microservices
 
-The video shows three benefits with slides. The study guide adds two more. AWS's own [microservices page](https://aws.amazon.com/microservices/) lists six.
+Microservices bring six main benefits. AWS lists them on its [microservices page](https://aws.amazon.com/microservices/).
 
 | Benefit | Plain meaning | Who gains |
 |:---|:---|:---|
@@ -248,7 +263,7 @@ The video shows three benefits with slides. The study guide adds two more. AWS's
 | Easy deployment | You replace one service without touching the rest. | The developers |
 | Technology freedom | Each service can use its own language. | The developers |
 | Agility | Small teams work and release in parallel. | The business |
-| Reusable code (from AWS, not the course) | A service built for one job can serve other applications too. | The whole company |
+| Reusable code | A service built for one job can serve other applications too. | The whole company |
 
 #### Benefit 1: resilience
 
@@ -311,17 +326,36 @@ sequenceDiagram
     Dev->>V1: Stop version 1
 ```
 
+#### What this kind of release is called
+
+The steps above have a name. Sending a small share of requests to the new version first, then all of them, is a *canary deployment*. Coal miners once carried a canary underground. If the bird got sick, the miners knew the air was bad before it hurt them. Version 2 plays the canary: if it has a bug, only a few users see it.
+
+In practice, the web interface does not choose which version gets each request. A *load balancer* does the split. A load balancer is a service that spreads incoming requests across the running copies of a program. On AWS, this is Elastic Load Balancing (ELB).
+
+There are four common ways to replace version 1 with version 2. Amazon ECS supports all four, and calls them *deployment strategies* (`ROLLING`, `BLUE_GREEN`, `CANARY`, and `LINEAR`). Later lessons show how to set them.
+
+| Strategy | What happens with the CRM service | Use it when |
+|:---|:---|:---|
+| Rolling update | ECS replaces the version 1 copies with version 2 copies a few at a time. For a short while, both versions answer requests. | You want the simplest release, and both versions can safely run side by side for a few minutes. |
+| Blue/green | Version 2 (green) starts as a full copy next to version 1 (blue). After checks, all requests move to green at once. Blue stays ready, so you can switch back quickly. | You need a clean switch and a fast way back, and can pay for two full copies for a short time. |
+| Canary | A small share of requests, such as 10%, goes to version 2 first. If version 2 works, all remaining requests move to it at once. | You want a few real users to try version 2 first, so a bug reaches as few people as possible. |
+| Linear | Requests move to version 2 in equal steps over time, such as 10% more every few minutes. | You want a slow, steady move, with time to watch for problems at each step. |
+
+AWS describes blue/green as "running two identical production environments called blue and green" ([ECS blue/green deployments](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-blue-green.html)). A canary deployment "first route[s] a small percentage of traffic to the new revision for initial testing." It then shifts "all remaining traffic at once" ([ECS canary deployments](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/canary-deployment.html)).
+
+> **Remember this:** Rolling swaps copies a few at a time. Blue/green switches everything at once. Canary tests on a few users first. Linear moves in equal steps.
+
 #### Benefits 4 and 5: technology freedom and agility
 
-The course says three or four developers can each pick the language that suits them. Each developer, or each small team, owns one service. They can build, test, and release that service without waiting for the others. This is why companies with many teams like microservices.
+Three or four developers can each pick the language that suits them. Each developer, or each small team, owns one service. They can build, test, and release that service without waiting for the others. This is why companies with many teams like microservices.
 
 > **Remember this:** Microservices let you fix, scale, and update one part without touching the rest.
 
 ---
 
-### 4. The costs the course does not mention
+### 4. The costs of microservices
 
-The course only covers the benefits. In a real project, you also pay a price. AWS itself says that "monolithic architecture or alternative approaches may be more appropriate in some cases" ([Implementing Microservices on AWS](https://docs.aws.amazon.com/whitepapers/latest/microservices-on-aws/microservices-on-aws.html)).
+Microservices also have a price. AWS itself says that "monolithic architecture or alternative approaches may be more appropriate in some cases" ([Implementing Microservices on AWS](https://docs.aws.amazon.com/whitepapers/latest/microservices-on-aws/microservices-on-aws.html)).
 
 #### What gets harder
 
@@ -353,11 +387,11 @@ AWS's whitepaper says "each component of a microservices-based application maint
 
 #### Why the cloud helps
 
-The course says many companies move to microservices at the same time as they move to the cloud. If you build microservices in your own data centre, you must also build the platform that starts, stops, and scales them. Cloud providers already offer that platform. That means less platform work for your team.
+Many companies move to microservices at the same time as they move to the cloud. If you build microservices in your own data centre, you must also build the platform that starts, stops, and scales them. Cloud providers already offer that platform. That means less platform work for your team.
 
 #### How AWS defines microservices
 
-AWS describes microservices as an architectural approach to building software. In AWS's words, "an application is built as independent components that run each application process as a service." AWS adds that "each service performs a single function" ([AWS: What are microservices?](https://aws.amazon.com/microservices/)). The course slide sums this up as:
+AWS describes microservices as an architectural approach to building software. In AWS's words, "an application is built as independent components that run each application process as a service." AWS adds that "each service performs a single function" ([AWS: What are microservices?](https://aws.amazon.com/microservices/)). In short, microservices are:
 
 - An architectural approach to software development.
 - Software made of small, independent services.
@@ -368,10 +402,10 @@ AWS describes microservices as an architectural approach to building software. I
 
 | AWS service | What runs | Use it when |
 |:---|:---|:---|
-| Amazon ECS (with EC2 or Fargate) | Each microservice runs as one or more containers. ECS starts, stops, and restarts them for you. | The service runs all the time, such as a web API, or needs full control of its runtime. This is what this course teaches. |
+| Amazon ECS (with EC2 or Fargate) | Each microservice runs as one or more containers. ECS starts, stops, and restarts them for you. | The service runs all the time, such as a web API, or needs full control of its runtime. |
 | AWS Lambda | Each microservice runs as a function that starts when a request or event arrives. | The service runs in short bursts, such as resizing an uploaded image, and you want no servers at all. |
 
-The difference between ECS on EC2 and ECS on Fargate comes later in the course.
+The difference between ECS on EC2 and ECS on Fargate is covered in a later lesson.
 
 #### Other clouds
 
@@ -397,7 +431,7 @@ The example voting app from my Docker Compose notes is a small microservices app
 | `db` | PostgreSQL | Stores the vote totals. |
 | `result` | Node.js | Shows the live results page. |
 
-[The voting app in my Docker Compose notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/05_DockerCompose/01_Introduction.md) shows how Docker Compose runs all five on one machine. Later in this course, ECS does the same job on AWS.
+[The voting app in my Docker Compose notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/05_DockerCompose/01_Introduction.md) shows how Docker Compose runs all five on one machine. On AWS, ECS does the same job.
 
 ---
 
@@ -407,7 +441,7 @@ The example voting app from my Docker Compose notes is a small microservices app
 |:---|:---|
 | "Microservices means the code is tiny." | "Micro" means each service has one focused job. The service can still have thousands of lines of code. |
 | "If one microservice fails, nothing breaks at all." | Only that feature stops, and only if the other services handle the failed call well. Poor error handling can still spread the failure. |
-| "All microservices must use the same language." | They only need to follow the same API. The voting app uses Python, .NET, and Node.js together. |
+| "Blue/green and canary deployments are the same thing." | Both run the new version next to the old one. Blue/green moves all requests at once. Canary moves a small share first, then the rest. |
 | "Microservices are always better than a monolith." | They add network calls, harder debugging, and more to run. A small app is often better as a monolith. |
 | "Microservices can all share one database." | That ties them back together. Each service should own its data and share it through its API. |
 | "Horizontal scaling means a bigger server." | That is vertical scaling. Horizontal scaling adds more copies of the program. |
@@ -429,9 +463,9 @@ With microservices, you add more copies of only the CRM service. With a monolith
 </details>
 
 <details>
-<summary>3. Why can the CRM service be written in .NET while the reporting service is written in Python?</summary>
+<summary>3. A team sends 10% of requests to version 2 of a service, checks it, then sends the rest. What is this release called, and how is blue/green different?</summary>
 
-The services only talk through the API, using HTTP requests and JSON answers. Neither service needs to know what language the other one uses.
+It is a canary deployment. Blue/green runs a full copy of version 2 and moves all requests to it at once. The old version stays ready for a quick switch back.
 </details>
 
 <details>
@@ -474,7 +508,7 @@ Any two of these:
 - An API is an agreed set of requests and answers, so each service can use any language.
 - Resilience: one failed service stops only its own feature.
 - Flexible scaling: add copies of only the busy service.
-- Easy deployment: replace one service without touching the others.
+- Easy deployment: replace one service without touching the others, with a rolling, blue/green, canary, or linear release.
 - Microservices cost more to run, debug, and secure, and each one should own its data.
 - On AWS, microservices run in containers on Amazon ECS or as AWS Lambda functions.
 
@@ -543,8 +577,8 @@ Only the feature that the crashed service provides stops working. The other serv
 **Q6. What does "horizontal scaling" mean?**
 Horizontal scaling means handling more work by running more copies of a program. It differs from vertical scaling, which moves one copy to a bigger machine.
 
-**Q7. How do microservices make it easier to release a new version of one feature?**
-You start the new version of that one service next to the old version, check it works, then remove the old version. No other service needs new code or a redeploy.
+**Q7. What is a "canary deployment"?**
+A canary deployment starts the new version of a service next to the old one. It sends the new version a small share of requests, such as 10%. If the new version works, all remaining requests move to it and the old version is stopped. In a microservices app, only the changed service goes through this.
 
 **Q8. What are the downsides of microservices?**
 Calls between services go over the network, so they are slower and can fail. Debugging is harder, and you have more programs to deploy, monitor, and secure.
@@ -553,7 +587,7 @@ Calls between services go over the network, so they are slower and can fail. Deb
 No. AWS recommends that each microservice keeps its own data and shares it through its API, because a shared database ties the services back together.
 
 **Q10. Where do microservices run on AWS?**
-They run as containers on Amazon ECS, which this course teaches, or as functions on AWS Lambda.
+They run as containers on Amazon ECS, or as functions on AWS Lambda.
 
 **Q11. (Real world) A team lead asks you to split a two-week-old internal tool into eight microservices. How do you answer?**
 Suggest keeping it as a monolith for now. The tool is small and still changing, so microservices would add cost and complexity without a clear gain. Split out a service later if one part needs to scale or change on its own.
