@@ -14,7 +14,7 @@
 |:---|:---|
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
-| [1. What Fargate takes off your plate](#1-what-fargate-takes-off-your-plate) | ECS versus EKS and where Fargate fits, what Fargate removes, and sizing a task |
+| [1. What Fargate takes off your plate](#1-what-fargate-takes-off-your-plate) | ECS versus EKS and where Fargate fits, what Fargate removes, a shopping cart task, and sizing a task |
 | [2. Fargate or EC2: which costs less](#2-fargate-or-ec2-which-costs-less) | Steady versus spiky workloads, and how Fargate bills |
 | [3. Savings Plans](#3-savings-plans) | Paying less in return for a 1- or 3-year commitment |
 | [4. Fargate Spot](#4-fargate-spot) | Big discount, but a two-minute warning before a stop |
@@ -155,6 +155,9 @@ One strategy can use Fargate providers or EC2 providers, never both. So one serv
 | Provision | To set up a resource so it is ready to use, such as launching and configuring an EC2 instance. On Fargate, AWS provisions the servers for you. |
 | Serverless | You use computing power without seeing or managing the servers behind it. AWS Lambda works the same way. |
 | Task | ECS's word for one or more containers that run together. A later lesson covers tasks in detail. |
+| Task definition | The recipe for a task: which containers it runs, and how much CPU and memory it gets. |
+| ECS service | The ECS setting that keeps a chosen number of tasks running and replaces any that stop. |
+| Load balancer | An AWS service that shares incoming requests between the running tasks. |
 | vCPU | A virtual CPU: one share of a processor. 1 vCPU equals 1024 *CPU units* in ECS. |
 | Capacity provider | The ECS setting that says where a task's computing power comes from: EC2, Fargate, or Fargate Spot. |
 | Capacity provider strategy | A rule that splits tasks between capacity providers, using base and weight. |
@@ -235,6 +238,44 @@ Compare the two launch types to places to stay. EC2 is renting an apartment: you
 | Write the app to start, stop, and log correctly | You | You |
 
 The last two rows matter more on Fargate. Every new task starts on a fresh computer, so AWS must download your image from ECR each time. Billing starts when that download starts. A large image takes longer to download, so the task starts slower and costs more.
+
+#### What a task looks like in a real app
+
+Take an online shop that runs on ECS on Fargate. Its shopping cart is one ECS service. Think of the shop's checkout tills:
+
+| Real shop | ECS | For the shopping cart |
+|:---|:---|:---|
+| The rule for staffing one till: one cashier and one bagger | *Task definition*: the recipe for one copy of the app | Two containers: `cart-api` (your code that adds, removes, and lists items) and `log-router` (a small helper that sends the logs to CloudWatch) |
+| One open till, with its cashier and bagger | *Task*: one running copy of the recipe | One `cart-api` container and one `log-router` container. They start together, stop together, run on the same computer, and share one private IP address. |
+| The manager who keeps enough tills open | *ECS service*: keeps a chosen number of tasks running | "Keep 3 cart tasks running, and replace any that stop" |
+
+The number of tasks changes with the number of shoppers. Each task holds 2 containers, so the container count is always double:
+
+| When | Cart tasks running | Containers running |
+|:---|:---|:---|
+| Normal day | 3 | 6 |
+| Black Friday | 12 | 24 |
+| 3 a.m. | 2 | 4 |
+
+What happens when a shopper clicks "Add to cart":
+
+```mermaid
+sequenceDiagram
+    participant U as Shopper's browser
+    participant LB as Load balancer
+    participant T as One cart task<br/>(cart-api container)
+    participant DB as Database
+    U->>LB: Add "blue shoes" to my cart
+    LB->>T: Send the request to one of the 3 cart tasks
+    T->>DB: Save "blue shoes" in this shopper's cart
+    T-->>U: Your cart now has 1 item
+```
+
+A *load balancer* is an AWS service that shares incoming requests between the running tasks. A later lesson covers it.
+
+The cart task saves the cart in a database, not in its own memory. Any task can stop at any time: a crash, a Fargate Spot interruption, or fewer tasks at night. When one cart task stops, the shopper's next click goes to another task. That task reads the same cart from the database, so nothing is lost. Meanwhile the ECS service starts a new task to replace the stopped one.
+
+**Warning:** If `cart-api` kept carts only in its own memory, every stopped task would empty the carts of the shoppers it served.
 
 #### Sizing a task
 
