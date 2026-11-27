@@ -31,9 +31,9 @@
 
 ```mermaid
 flowchart LR
-    subgraph ORCH["Manager: decides what runs and how many copies"]
+    subgraph ORCH["Orchestrator: decides what runs and how many copies"]
         direction TB
-        ECS["Amazon ECS<br/>AWS's own manager"]
+        ECS["Amazon ECS<br/>AWS's own orchestrator"]
         EKS["Amazon EKS<br/>Kubernetes, run by AWS"]
     end
     subgraph COMPUTE["Computers: where the containers run"]
@@ -41,7 +41,7 @@ flowchart LR
         EC2["EC2 servers<br/>you look after them"]
         FG["AWS Fargate<br/>AWS looks after them"]
     end
-    ORCH -->|"either manager can use<br/>either kind of computer"| COMPUTE
+    ORCH -->|"either orchestrator can use<br/>either kind of computer"| COMPUTE
     classDef grey fill:#3d444d,stroke:#8b949e,color:#ffffff
     classDef blue fill:#1f6feb,stroke:#58a6ff,color:#ffffff
     class ECS,EKS,EC2 grey
@@ -52,16 +52,16 @@ flowchart LR
 
 #### ECS versus EKS, and where Fargate fits
 
-ECS and EKS do the same job: they are managers that start your containers, keep the right number running, and replace any that crash.
+ECS and EKS are both *orchestrators*. An orchestrator is a manager for containers: it starts them, keeps the right number running, and replaces any that crash.
 
 | | Amazon ECS | Amazon EKS |
 |:---|:---|:---|
-| What it is | AWS's own manager for containers | Kubernetes, a popular free manager for containers, set up and run by AWS |
+| What it is | AWS's own orchestrator | Kubernetes, a popular free orchestrator, set up and run by AWS |
 | Tools you use | AWS console and AWS CLI | Kubernetes tools such as `kubectl`, which also work outside AWS |
 | Extra charge | None. You pay only for the computers. | A fee per cluster per hour, plus the computers |
 | Use it when | You run only on AWS and want the simplest setup | Your team already uses Kubernetes, or must run the same setup on other clouds |
 
-**Where Fargate fits:** a manager still needs computers to run the containers on. Both ECS and EKS offer the same two choices: EC2 servers that you look after, or Fargate, where AWS looks after the computers for you. Fargate never replaces ECS or EKS. You use it with one of them, for example "ECS on Fargate".
+**Where Fargate fits:** an orchestrator still needs computers to run the containers on. Both ECS and EKS offer the same two choices: EC2 servers that you look after, or Fargate, where AWS looks after the computers for you. Fargate never replaces ECS or EKS. You use it with one of them, for example "ECS on Fargate".
 
 #### What Fargate is
 
