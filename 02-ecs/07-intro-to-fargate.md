@@ -14,7 +14,7 @@
 |:---|:---|
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
-| [1. What Fargate takes off your plate](#1-what-fargate-takes-off-your-plate) | ECS versus EKS versus Fargate, what Fargate removes, and sizing a task |
+| [1. What Fargate takes off your plate](#1-what-fargate-takes-off-your-plate) | ECS versus EKS and where Fargate fits, what Fargate removes, and sizing a task |
 | [2. Fargate or EC2: which costs less](#2-fargate-or-ec2-which-costs-less) | Steady versus spiky workloads, and how Fargate bills |
 | [3. Savings Plans](#3-savings-plans) | Paying less in return for a 1- or 3-year commitment |
 | [4. Fargate Spot](#4-fargate-spot) | Big discount, but a two-minute warning before a stop |
@@ -50,16 +50,18 @@ flowchart LR
 
 **Why it matters:** With ECS on EC2, your team must choose, update, and add servers. With Fargate, AWS does all of that. You only say how much computing power each copy of your app needs.
 
-#### ECS, EKS, and Fargate
+#### ECS versus EKS, and where Fargate fits
 
-ECS and EKS are managers: they decide which containers run and how many copies. Fargate is a place where those containers run. You always pick one manager and one place to run, for example "ECS on Fargate".
+ECS and EKS do the same job: they are managers that start your containers, keep the right number running, and replace any that crash.
 
-| | Amazon ECS | Amazon EKS | AWS Fargate |
-|:---|:---|:---|:---|
-| What it is | AWS's own manager for containers | Kubernetes, a popular free manager for containers, set up and run by AWS | Computers that AWS runs for you, out of your sight |
-| Its job | Starts your containers, keeps the right number running, and replaces any that crash | The same job as ECS, using Kubernetes tools | Gives each container the CPU and memory it asked for |
-| Can you use it on its own? | Yes. It runs containers on EC2 servers or on Fargate. | Yes. It runs containers on EC2 servers or on Fargate. | No. ECS or EKS must tell it what to run. |
-| Use it when | You run only on AWS and want the simplest setup | Your team already uses Kubernetes, or must run the same setup on other clouds | You do not want to look after servers |
+| | Amazon ECS | Amazon EKS |
+|:---|:---|:---|
+| What it is | AWS's own manager for containers | Kubernetes, a popular free manager for containers, set up and run by AWS |
+| Tools you use | AWS console and AWS CLI | Kubernetes tools such as `kubectl`, which also work outside AWS |
+| Extra charge | None. You pay only for the computers. | A fee per cluster per hour, plus the computers |
+| Use it when | You run only on AWS and want the simplest setup | Your team already uses Kubernetes, or must run the same setup on other clouds |
+
+**Where Fargate fits:** a manager still needs computers to run the containers on. Both ECS and EKS offer the same two choices: EC2 servers that you look after, or Fargate, where AWS looks after the computers for you. Fargate never replaces ECS or EKS. You use it with one of them, for example "ECS on Fargate".
 
 #### What Fargate is
 
@@ -195,21 +197,28 @@ This lesson follows one made-up project from start to finish. Every example belo
 
 The number of copies changes during the day. That matters for cost, which section 2 compares.
 
-#### ECS, EKS, and Fargate: who does what
+#### ECS versus EKS, and where Fargate fits
 
-Running containers on AWS takes two separate decisions. First, which service manages the containers (the *orchestrator*)? Second, which machines do the containers run on (the *compute*)? Think of a taxi company. The dispatcher decides which trips go out and how many cars are needed. The cars do the driving. ECS and EKS are dispatchers. EC2 and Fargate are the cars.
+Running containers on AWS takes two separate decisions. First, which service manages the containers (the *orchestrator*)? Second, which computers do the containers run on? Think of a taxi company. The dispatcher decides which trips go out and how many cars are needed. The cars do the driving. ECS and EKS are two different dispatchers. EC2 and Fargate are two kinds of car.
 
-| | Amazon ECS | Amazon EKS | AWS Fargate |
-|:---|:---|:---|:---|
-| Layer | Orchestrator | Orchestrator | Compute |
-| What it is | AWS's own service for running containers | Amazon Elastic Kubernetes Service: AWS runs the managing part of Kubernetes for you | A serverless compute engine: AWS supplies the machines |
-| Your unit of work | A *task*, described by a task definition | A *pod*, described in a Kubernetes YAML file | Whatever ECS or EKS gives it: one task or one pod |
-| Tools you use | AWS console, AWS CLI, CloudFormation | `kubectl`, Helm, and other Kubernetes tools, which also work outside AWS | None of its own: you choose it inside ECS or EKS |
-| How you choose Fargate | Set the capacity provider (or launch type) to `FARGATE` | Create a *Fargate profile*, a rule that says which pods run on Fargate | Not applicable |
-| Extra charge | None for ECS itself: you pay for the compute | A fee per cluster per hour, plus the compute | Per second for the vCPU and memory each task or pod reserves |
-| Use it when | You run only on AWS and want the simplest setup | Your team already knows Kubernetes or must run the same setup on several clouds | You want ECS or EKS without patching or scaling servers |
+The first decision is ECS or EKS:
 
-In the running example, MyWebApi needs no Kubernetes, so the notes use ECS as the orchestrator and Fargate as the compute. See the [Amazon EKS pricing page](https://aws.amazon.com/eks/pricing/) for the current per-cluster fee.
+| | Amazon ECS | Amazon EKS |
+|:---|:---|:---|
+| What it is | AWS's own service for running containers | Amazon Elastic Kubernetes Service: AWS runs the managing part of Kubernetes for you |
+| Your unit of work | A *task*, described in a task definition | A *pod*, described in a Kubernetes YAML file |
+| Tools you use | AWS console, AWS CLI, CloudFormation | `kubectl`, Helm, and other Kubernetes tools, which also work outside AWS |
+| Extra charge | None for ECS itself. You pay only for the computers. | A fee per cluster per hour, plus the computers |
+| Use it when | You run only on AWS and want the simplest setup | Your team already knows Kubernetes, or must run the same setup on several clouds |
+
+The second decision is where the containers run, and Fargate is one answer. Both ECS and EKS can run containers on EC2 servers that you look after, or on Fargate, where AWS looks after the computers. You turn Fargate on differently in each:
+
+- **In ECS:** set the capacity provider (or launch type) to `FARGATE`.
+- **In EKS:** create a *Fargate profile*, a rule that says which pods run on Fargate.
+
+Either way, Fargate bills per second for the CPU and memory each task or pod reserves. Fargate never replaces ECS or EKS: it has no way to decide what to run on its own.
+
+In the running example, MyWebApi needs no Kubernetes, so the notes use ECS on Fargate. See the [Amazon EKS pricing page](https://aws.amazon.com/eks/pricing/) for the current per-cluster fee.
 
 #### What you stop doing, and what you still do
 
