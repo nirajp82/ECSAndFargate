@@ -51,7 +51,7 @@ flowchart LR
 
 #### What Fargate is
 
-AWS Fargate is a serverless compute engine for containers. It works with Amazon ECS and with Amazon EKS (AWS's Kubernetes service). You never set up (*provision*), patch, or scale the servers underneath. You define what each container needs, and set CPU and memory for each *task* (one or more containers that run together), and AWS runs the task on its own capacity. Each task gets its own kernel and its own network interface.
+AWS Fargate is a serverless compute engine for containers. It works with Amazon ECS and with Amazon EKS (AWS's Kubernetes service). You never set up (*provision*), patch, or scale the servers underneath. You only define what each container needs. You set CPU and memory for each *task* (one or more containers that run together), and AWS runs the task on its own capacity. Each task gets its own kernel and its own network interface.
 
 #### Sizing and running a Fargate task
 
