@@ -160,12 +160,11 @@ An orchestrator works like a restaurant's head waiter. Guests (containers) arriv
 
 [Docker Compose in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/05_DockerCompose/01_Introduction.md) runs several containers together. ECS does a similar job across many servers.
 
-| | Docker Compose | Amazon ECS | Use it when |
-|:---|:---|:---|:---|
-| Runs on | One machine | Many EC2 instances (or Fargate) | |
-| Restarts failed containers | Only with a restart policy, on that one machine | Yes, on any healthy instance | |
-| Pick Docker Compose | | | You develop or test on your own laptop. |
-| Pick ECS | | | You run containers in production on AWS. |
+| | Docker Compose | Amazon ECS |
+|:---|:---|:---|
+| Runs on | One machine | Many EC2 instances, or Fargate |
+| Restarts failed containers | Only with a restart policy, on that one machine | Yes, on any healthy instance |
+| Use it when | You develop or test on your own laptop. | You run containers in production on AWS. |
 
 > **Remember this:** One machine, you can manage by hand. Many machines need an orchestrator, and on AWS that is ECS.
 

@@ -57,7 +57,9 @@ Write for a beginner, as if explaining to a friend.
 
 ### Always say when to use what
 Whenever a lesson has options to choose between, say plainly when to pick each one.
-Comparison tables get a "Use it when" column. The revision summary gets a
+Comparison tables get a "Use it when" entry. If the things compared are the columns, make
+"Use it when" the last row. If the things are the rows, make it the last column. Never both,
+and never a table with empty cells. The revision summary gets a
 `#### When to use ...` topic as a table: choice | use it when | example.
 
 ### Show, don't just name

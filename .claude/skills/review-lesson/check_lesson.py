@@ -77,7 +77,19 @@ def check(path: Path):
 
     # 2. Header and footer navigation tables identical
     tbls = tables(lines)
-    nav = [t for t in tbls if t[1][0].replace(" ", "").startswith("|Previous|Course|Next|")]
+    # Tables must not have empty cells (except the top-left header corner and an
+    # empty last cell in a final row). Empty cells usually mean a "Use it when" column
+    # was mixed with "Pick X" rows; make "Use it when" a row or column, not both.
+    for start, trows in tbls:
+        for i, row in enumerate(trows):
+            if i == 1:
+                continue  # separator row
+            cells = [c.strip() for c in row.strip().strip("|").split("|")]
+            if i == 0:
+                cells = cells[1:]
+            if any(c == "" for c in cells):
+                add("WARN", "tables", f"Line {start + i}: table row has an empty cell. Restructure the table (see CLAUDE.md section 2).")
+    nav =[t for t in tbls if t[1][0].replace(" ", "").startswith("|Previous|Course|Next|")]
     if len(nav) != 2:
         add("ERROR", "navigation", f"Expected 2 navigation tables (header and footer), found {len(nav)}.")
     elif nav[0][1] != nav[1][1]:
