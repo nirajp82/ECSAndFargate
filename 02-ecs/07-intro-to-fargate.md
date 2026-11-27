@@ -30,23 +30,22 @@
 ### Revision summary
 
 ```mermaid
-flowchart TD
-    subgraph ORCH["Orchestrator: decides what runs, where, and how many copies"]
-        ECS["Amazon ECS<br/>AWS's own orchestrator"]
+flowchart LR
+    subgraph ORCH["Manager: decides what runs and how many copies"]
+        direction TB
+        ECS["Amazon ECS<br/>AWS's own manager"]
         EKS["Amazon EKS<br/>Kubernetes, run by AWS"]
     end
-    subgraph COMPUTE["Compute: the machines the containers run on"]
-        EC2["EC2 instances<br/>you manage the servers"]
-        FG["AWS Fargate<br/>AWS manages the servers"]
+    subgraph COMPUTE["Computers: where the containers run"]
+        direction TB
+        EC2["EC2 servers<br/>you look after them"]
+        FG["AWS Fargate<br/>AWS looks after them"]
     end
-    ECS --> EC2
-    ECS --> FG
-    EKS --> EC2
-    EKS --> FG
-    classDef orch fill:#3d444d,stroke:#8b949e,color:#ffffff
-    classDef fg fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    class ECS,EKS,EC2 orch
-    class FG fg
+    ORCH -->|"either manager can use<br/>either kind of computer"| COMPUTE
+    classDef grey fill:#3d444d,stroke:#8b949e,color:#ffffff
+    classDef blue fill:#1f6feb,stroke:#58a6ff,color:#ffffff
+    class ECS,EKS,EC2 grey
+    class FG blue
 ```
 
 **Why it matters:** With ECS on EC2, your team must choose, update, and add servers. With Fargate, AWS does all of that. You only say how much computing power each copy of your app needs.
