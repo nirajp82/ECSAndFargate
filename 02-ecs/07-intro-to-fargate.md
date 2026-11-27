@@ -14,7 +14,7 @@
 |:---|:---|
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
-| [1. What Fargate takes off your plate](#1-what-fargate-takes-off-your-plate) | No servers: you size each task instead |
+| [1. What Fargate takes off your plate](#1-what-fargate-takes-off-your-plate) | ECS versus EKS versus Fargate, what Fargate removes, and sizing a task |
 | [2. Fargate or EC2: which costs less](#2-fargate-or-ec2-which-costs-less) | Steady versus spiky workloads, and how Fargate bills |
 | [3. Savings Plans](#3-savings-plans) | Paying less in return for a 1- or 3-year commitment |
 | [4. Fargate Spot](#4-fargate-spot) | Big discount, but a two-minute warning before a stop |
@@ -30,28 +30,41 @@
 ### Revision summary
 
 ```mermaid
-flowchart LR
-    subgraph BEFORE["Lesson 6"]
-        EC2["ECS on EC2<br/>you run the servers"]
+flowchart TD
+    subgraph ORCH["Orchestrator: decides what runs, where, and how many copies"]
+        ECS["Amazon ECS<br/>AWS's own orchestrator"]
+        EKS["Amazon EKS<br/>Kubernetes, run by AWS"]
     end
-    subgraph NOW["This lesson"]
-        FG["ECS on Fargate<br/>AWS runs the servers,<br/>you size each task"]
+    subgraph COMPUTE["Compute: the machines the containers run on"]
+        EC2["EC2 instances<br/>you manage the servers"]
+        FG["AWS Fargate<br/>AWS manages the servers"]
     end
-    subgraph NEXT["Later lessons"]
-        TD["Task definitions,<br/>services, and clusters<br/>in practice"]
-    end
-    EC2 --> FG --> TD
-    classDef past fill:#3d444d,stroke:#8b949e,color:#ffffff
-    classDef now fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    class EC2,TD past
-    class FG now
+    ECS --> EC2
+    ECS --> FG
+    EKS --> EC2
+    EKS --> FG
+    classDef orch fill:#3d444d,stroke:#8b949e,color:#ffffff
+    classDef fg fill:#1f6feb,stroke:#58a6ff,color:#ffffff
+    class ECS,EKS,EC2 orch
+    class FG fg
 ```
 
 **Why it matters:** With ECS on EC2, your team still sizes, patches, and scales servers. AWS Fargate removes that work: you say how much CPU and memory each task needs, and AWS supplies it.
 
+#### ECS, EKS, and Fargate
+
+ECS and EKS decide which containers run and how many copies. Fargate is one place those containers can run. Fargate is not a third choice next to ECS and EKS: you always pick one orchestrator and one kind of compute.
+
+| | Amazon ECS | Amazon EKS | AWS Fargate |
+|:---|:---|:---|:---|
+| What it is | AWS's own container orchestrator | Kubernetes, with AWS running the managing part | A serverless compute engine for containers |
+| Its job | Schedules and restarts tasks | Schedules and restarts *pods* (Kubernetes's word for a task) | Supplies CPU and memory with no servers to manage |
+| Works alone? | Yes, on EC2 or Fargate | Yes, on EC2 or Fargate | No, it needs ECS or EKS |
+| Use it when | You run only on AWS and want the simplest setup | Your team already uses Kubernetes or must run on several clouds | You do not want to patch or scale servers |
+
 #### What Fargate is
 
-AWS Fargate is a serverless compute engine for containers. It works with Amazon ECS and with Amazon EKS (AWS's Kubernetes service). You never set up (*provision*), patch, or scale the servers underneath. You only define what each container needs. You set CPU and memory for each *task* (one or more containers that run together), and AWS runs the task on its own capacity. Each task gets its own kernel and its own network interface.
+AWS Fargate is a serverless compute engine for containers. You never set up (*provision*), patch, or scale the servers underneath. You only define what each container needs. You set CPU and memory for each *task* (one or more containers that run together), and AWS runs the task on its own capacity. Each task gets its own kernel and its own network interface.
 
 #### Sizing and running a Fargate task
 
@@ -140,7 +153,11 @@ One strategy can hold up to 20 providers, but never Fargate and EC2 providers to
 | Savings Plan | A deal where you commit to spend a fixed amount per hour for 1 or 3 years in return for lower prices. |
 | Compute Savings Plan | The type of Savings Plan that covers EC2, Fargate, and Lambda. |
 | `awsvpc` network mode | The networking setting Fargate requires. Each task gets its own network interface and private IP address. |
-| Amazon EKS | Amazon Elastic Kubernetes Service, AWS's service for running Kubernetes. Fargate can run its containers too. |
+| Orchestrator | A service that decides which containers run, where, and how many copies, and restarts them if they fail. ECS and EKS are orchestrators. |
+| Kubernetes | A popular open-source orchestrator that runs on any cloud or in your own data centre. |
+| Amazon EKS | Amazon Elastic Kubernetes Service, AWS's service for running Kubernetes. It can run its containers on EC2 or on Fargate. |
+| Pod | Kubernetes's word for one or more containers that run together, like an ECS task. |
+| Fargate profile | An EKS rule that says which pods run on Fargate. |
 | Kernel | The core of the operating system that talks to the hardware. See [the OS kernel in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_02_OSKernal.md). |
 | Amazon EventBridge | An AWS service that delivers events, such as "this task is about to stop", to other services or your code. |
 | `SIGKILL` | The signal that stops a program at once, with no chance to clean up. |
@@ -155,6 +172,22 @@ One strategy can hold up to 20 providers, but never Fargate and EC2 providers to
 #### The running example
 
 You run the MyWebApi .NET web API from your Docker practice. Its image, `my-web-api`, is in Amazon ECR in `us-east-1`. Normally you run 3 copies. At lunchtime traffic triples, so you need 9. At night 2 are enough. You also have a nightly batch job that rebuilds reports.
+
+#### ECS, EKS, and Fargate: who does what
+
+Running containers on AWS takes two separate decisions. First, which service manages the containers (the *orchestrator*)? Second, which machines do the containers run on (the *compute*)? Think of a taxi company. The dispatcher decides which trips go out and how many cars are needed. The cars do the driving. ECS and EKS are dispatchers. EC2 and Fargate are the cars.
+
+| | Amazon ECS | Amazon EKS | AWS Fargate |
+|:---|:---|:---|:---|
+| Layer | Orchestrator | Orchestrator | Compute |
+| What it is | AWS's own service for running containers | Amazon Elastic Kubernetes Service: AWS runs the managing part of Kubernetes for you | A serverless compute engine: AWS supplies the machines |
+| Your unit of work | A *task*, described by a task definition | A *pod*, described in a Kubernetes YAML file | Whatever ECS or EKS gives it: one task or one pod |
+| Tools you use | AWS console, AWS CLI, CloudFormation | `kubectl`, Helm, and other Kubernetes tools, which also work outside AWS | None of its own: you choose it inside ECS or EKS |
+| How you choose Fargate | Set the capacity provider (or launch type) to `FARGATE` | Create a *Fargate profile*, a rule that says which pods run on Fargate | Not applicable |
+| Extra charge | None for ECS itself: you pay for the compute | A fee per cluster per hour, plus the compute | Per second for the vCPU and memory each task or pod reserves |
+| Use it when | You run only on AWS and want the simplest setup | Your team already knows Kubernetes or must run the same setup on several clouds | You want ECS or EKS without patching or scaling servers |
+
+In the running example, MyWebApi needs no Kubernetes, so the notes use ECS as the orchestrator and Fargate as the compute. See the [Amazon EKS pricing page](https://aws.amazon.com/eks/pricing/) for the current per-cluster fee.
 
 #### What you stop doing, and what you still do
 
@@ -343,6 +376,7 @@ To change the providers of an existing cluster, use `aws ecs put-cluster-capacit
 
 | Wrong idea | What really happens |
 |:---|:---|
+| "Fargate is a third option instead of ECS or EKS." | Fargate does not decide what runs. It is the compute that ECS or EKS places containers on, so you always use it with one of them. |
 | "Fargate is always cheaper because I pay only for what I use." | For steady load that keeps EC2 instances busy, EC2 is often cheaper. Fargate wins for spiky load and saves server work. |
 | "Fargate bills for the CPU my app actually burns." | Fargate bills the vCPU and memory you *reserve* for the task, per second, whether the app uses them or not. |
 | "A Fargate Spot task stops without warning." | It gets a two-minute warning as a `SIGTERM` signal and an EventBridge event. |
@@ -372,9 +406,9 @@ The first 2 go to `FARGATE`. The other 8 are split 1:3, so about 2 more go to `F
 </details>
 
 <details>
-<summary>4. Can a capacity provider strategy include FARGATE and an Auto Scaling group provider together?</summary>
+<summary>4. A teammate says, "We should use Fargate instead of ECS." What is wrong with that sentence?</summary>
 
-No. A strategy holds either Fargate providers or Auto Scaling group providers, not both. The cluster can list both, but each service uses one kind.
+Fargate and ECS do different jobs, so one cannot replace the other. ECS decides which tasks run and how many. Fargate supplies the machines those tasks run on. The team can use ECS with Fargate together.
 </details>
 
 ---
@@ -450,37 +484,40 @@ These tasks are free: a cluster with no running tasks costs nothing. They need t
 **Q1. What is "AWS Fargate"?**
 AWS Fargate is a serverless compute engine for containers. It runs your ECS or EKS tasks on AWS-managed capacity, so you never provision, patch, or scale servers. You only define what your containers need.
 
-**Q2. What do I still have to decide when I use Fargate?**
+**Q2. What is the difference between ECS, EKS, and Fargate?**
+ECS and EKS are orchestrators: they decide which containers run and how many copies. ECS is AWS's own, and EKS runs Kubernetes. Fargate is the compute those containers run on, so you use it with ECS or with EKS, never on its own.
+
+**Q3. What do I still have to decide when I use Fargate?**
 You decide the CPU and memory for each task, the image, and the networking settings. You also keep the image small and make the app shut down cleanly.
 
-**Q3. How does Fargate charge for a running task?**
+**Q4. How does Fargate charge for a running task?**
 Fargate charges per second for the task's vCPU and memory, from the start of the image pull until the task stops. The minimum is 1 minute for Linux and 5 minutes for Windows.
 
-**Q4. When is EC2 cheaper than Fargate for running containers?**
+**Q5. When is EC2 cheaper than Fargate for running containers?**
 EC2 is often cheaper when the load is steady and you can keep the instances busy. For spiky or changing load, Fargate is usually cheaper because idle capacity is not billed.
 
-**Q5. What is a "Savings Plan" on AWS?**
+**Q6. What is a "Savings Plan" on AWS?**
 A Savings Plan is a 1- or 3-year commitment to spend a fixed amount per hour, in return for lower prices. Compute Savings Plans cover EC2, Fargate, and Lambda, with up to 50% off Fargate.
 
-**Q6. What is "Fargate Spot"?**
+**Q7. What is "Fargate Spot"?**
 Fargate Spot runs tasks on spare AWS capacity for up to 70% off. AWS can stop a Spot task after a two-minute warning when it needs the capacity back.
 
-**Q7. How does a container know that a Fargate Spot interruption is coming?**
+**Q8. How does a container know that a Fargate Spot interruption is coming?**
 ECS sends the container a `SIGTERM` signal and sends a task state change event to EventBridge. The container then has up to two minutes to finish its work.
 
-**Q8. What do "base" and "weight" mean in a capacity provider strategy?**
+**Q9. What do "base" and "weight" mean in a capacity provider strategy?**
 Base is the number of tasks that run on one provider first. Weight is the share of the remaining tasks each provider gets.
 
-**Q9. Can one ECS service run some tasks on EC2 and some on Fargate?**
+**Q10. Can one ECS service run some tasks on EC2 and some on Fargate?**
 No. A capacity provider strategy holds either Fargate providers or Auto Scaling group providers, not both. One cluster can still run Fargate services and EC2 services side by side.
 
-**Q10. (Real world) A manager asks, "Fargate charges only for what we use, so it must be cheaper than EC2, right?" How do you answer?**
+**Q11. (Real world) A manager asks, "Fargate charges only for what we use, so it must be cheaper than EC2, right?" How do you answer?**
 Not always. For steady load that keeps EC2 instances busy, EC2 is often cheaper, while Fargate wins for spiky load. Fargate also saves the team the work of running servers, which has its own cost.
 
-**Q11. (Real world) A nightly batch job takes an hour and can be rerun. A teammate asks how to cut its cost. What do you suggest?**
+**Q12. (Real world) A nightly batch job takes an hour and can be rerun. A teammate asks how to cut its cost. What do you suggest?**
 Run it on Fargate Spot for up to 70% off. Make the job save progress and handle `SIGTERM`, so an interruption only delays it.
 
-**Q12. (Real world) A web API must stay up, but the team wants Spot savings. How do you set up the capacity providers?**
+**Q13. (Real world) A web API must stay up, but the team wants Spot savings. How do you set up the capacity providers?**
 Give `FARGATE` a base equal to the minimum copies the API needs. Then give `FARGATE` and `FARGATE_SPOT` weights, so extra copies are split between them.
 
 ---
