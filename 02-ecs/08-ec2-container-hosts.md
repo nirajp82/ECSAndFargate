@@ -271,6 +271,10 @@ On EC2, `bridge` is the default network mode for Linux. Fargate allows only `aws
 
 A cluster is a named group of container hosts. ECS treats the group as one pool of CPU and memory and decides which host runs each container.
 
+![Amazon ECS in the middle: developers and operators on the left, compute options and other AWS services on the right, ECR feeding the images](../images/08-ecs-how-it-works.png)
+
+*Source: [aws.amazon.com/ecs](https://aws.amazon.com/ecs/). EC2 is one of several places ECS can run containers. Fargate is another, and ECR supplies the images to all of them.*
+
 #### How ECS picks a host
 
 A cluster is a team of container hosts. You do not tell each host what to run. You tell ECS "run 6 copies of `my-web-api:1.0`". ECS then looks at each host's free CPU and memory and chooses where each copy goes (this is called *task placement*).
