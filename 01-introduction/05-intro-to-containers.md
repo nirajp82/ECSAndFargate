@@ -8,12 +8,6 @@
 
 ---
 
-**Warning:** The video says containers share "parts of the OS that are read only" and each container "has its own mount" for writes. That is close but blurs two things. The containers share the host's **kernel**, which is the core of the operating system. Separately, containers started from the same **image** share that image's read-only files. Docker then adds "a new writable layer on top of the underlying layers" for each container. That layer is deleted when the container is deleted ([Docker docs: Storage drivers](https://docs.docker.com/engine/storage/drivers/)). Section 3 explains both.
-
-**Warning:** The video says "each container doesn't need an operating system." A container has no operating system kernel of its own. However, most images still include an operating system's files and tools. For example, my `Python_App` image starts `FROM ubuntu`, so it carries Ubuntu's files. Section 2 shows this.
-
----
-
 **On this page**
 
 | Section | What it covers |
@@ -255,7 +249,7 @@ CMD ["python3", "/app/app.py"]
 
 A container does not hold a kernel. Every container on a host uses the host's kernel. This is why a container starts in seconds: there is no operating system to boot, only a program to start.
 
-The image above still holds Ubuntu's *files*, such as its package manager and shell. So "a container has no operating system" really means "a container has no kernel of its own."
+The image above still holds Ubuntu's *files*, such as its package manager and shell. A container has no kernel of its own, but it usually carries an operating system's files.
 
 > **Remember this:** A container brings its own files, but borrows the host's kernel.
 
@@ -320,12 +314,12 @@ flowchart TB
 
 #### What is shared and what is not
 
-Two different things are shared, and the course mixes them together:
+Two different things are shared:
 
 1. **The kernel.** Every container on the host uses the host's one kernel.
 2. **Image files.** If three containers start from the same image, they share that image's files. The image files are read-only, so no container can change them.
 
-Each container also gets its own thin writable layer on top. When the app writes a file, the file goes into that container's own layer. The other containers do not see it. When you delete the container, its writable layer is deleted too, and the image stays unchanged.
+Each container also gets its own thin writable layer on top. When the app writes a file, the file goes into that container's own layer. The other containers do not see it. When you delete the container, its writable layer is deleted too, and the image stays unchanged ([Docker docs: Storage drivers](https://docs.docker.com/engine/storage/drivers/)).
 
 Think of a printed worksheet under a sheet of tracing paper. Three students share the same worksheet, but each writes on their own tracing paper. Throw away the tracing paper, and the worksheet is still clean.
 

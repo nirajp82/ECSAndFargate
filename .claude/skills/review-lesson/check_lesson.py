@@ -184,6 +184,10 @@ def check(path: Path):
     for n, l in prose:
         if re.search(r"\b(WARNING|Caution|CAUTION)\b", l) or re.search(r"\*\*Warning\*\*(?!:)", l):
             add("ERROR", "warnings", f"Line {n}: write warnings as '**Warning:**'.")
+        # Course corrections are not called out in the notes: just state the correct fact.
+        if re.search(r"\*\*Warning:\*\*\s*The (video|course|slides?|lecture|instructor)\b", l) or \
+           re.search(r"\b(the (video|course|slides?|lecture|instructor) (says|said|shows?|claims?)\b.*\b(not accurate|wrong|incorrect|out of date|outdated|instead|opposite|blurs|mixes)\b)", l, re.I):
+            add("ERROR", "course-callout", f"Line {n}: do not call out what the course got wrong; state the correct fact plainly.")
 
     # 12. Code fences: language set, no ASCII box art
     fence_open = False

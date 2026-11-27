@@ -8,12 +8,6 @@
 
 ---
 
-**Warning:** The video says Google has "a system called Borg that is a Kubernetes container orchestration project." That is not accurate. Borg is Google's internal cluster manager, which it does not sell. Kubernetes is a separate open-source project that grew out of Google's experience with Borg ([Kubernetes blog: Borg, the predecessor to Kubernetes](https://kubernetes.io/blog/2015/04/borg-predecessor-to-kubernetes/)). The Google Cloud service you would actually use is Google Kubernetes Engine (GKE).
-
-**Warning:** The course slides show every microservice reading and writing one shared database. AWS's own guidance is the opposite: "each component of a microservices-based application maintains its own data" ([Implementing Microservices on AWS: Distributed data management](https://docs.aws.amazon.com/whitepapers/latest/microservices-on-aws/distributed-data-management.html)). Section 4 explains why.
-
----
-
 **On this page**
 
 | Section | What it covers |
@@ -207,7 +201,7 @@ flowchart LR
     class WEB,CRM,REP svc
 ```
 
-The diagram gives each service its own data. The course slides show one shared database instead. Section 4 explains why AWS recommends separate data.
+The diagram gives each service its own data. Section 4 explains why AWS recommends separate data.
 
 #### What an API call looks like
 
@@ -340,9 +334,9 @@ The course only covers the benefits. In a real project, you also pay a price. AW
 
 #### Why each service should own its data
 
-The course slides show all services sharing one database. In practice, this ties them back together. For example, the reporting team renames a column in the shared table. The CRM service breaks, even though nobody touched its code.
+Sharing one database between services ties them back together. For example, the reporting team renames a column in the shared table. The CRM service breaks, even though nobody touched its code.
 
-AWS's whitepaper says each microservice should keep its own data, and other services should ask for it through the API. The trade-off is that data can be briefly out of date between services. AWS calls this *eventual consistency* and says it is often more practical than instant updates everywhere.
+AWS's whitepaper says "each component of a microservices-based application maintains its own data" ([Implementing Microservices on AWS: Distributed data management](https://docs.aws.amazon.com/whitepapers/latest/microservices-on-aws/distributed-data-management.html)). Other services ask for that data through the API. The trade-off is that data can be briefly out of date between services. AWS calls this *eventual consistency* and says it is often more practical than instant updates everywhere.
 
 #### Monolith or microservices: when to use each
 
@@ -384,7 +378,7 @@ The difference between ECS on EC2 and ECS on Fargate comes later in the course.
 | Cloud | Main container service | Notes |
 |:---|:---|:---|
 | AWS | Amazon ECS, and Amazon EKS for Kubernetes | ECS is AWS's own orchestrator. EKS runs Kubernetes. |
-| Google Cloud | Google Kubernetes Engine (GKE) | Kubernetes grew out of Google's internal Borg system. |
+| Google Cloud | Google Kubernetes Engine (GKE) | Kubernetes is open source. It grew out of Borg, Google's internal cluster manager ([Kubernetes blog](https://kubernetes.io/blog/2015/04/borg-predecessor-to-kubernetes/)). |
 | Microsoft Azure | Azure Kubernetes Service (AKS), Azure Container Apps | Both run containers for you. |
 
 All three package microservices as containers, usually built with Docker. [My Docker overview notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_01_DockerOverview.md) cover what Docker is.

@@ -64,7 +64,9 @@ Read every line from top to bottom. The script cannot judge these, so check each
 **Facts and AWS rules (sections 1 and 8)**
 - Exact facts (commands, flags, numbers, limits, version behaviour) match the official docs. Re-check any you doubt
   against https://docs.aws.amazon.com/ (use the web-fetch agent if you have no fetch tool).
-- Course errors are flagged with a `**Warning:**` line near the top.
+- The notes state the correct fact with the correct terms. Remove any line that calls out what the course, video, or
+  slides got wrong ("The video says X, but..."), and rewrite it as a plain correct statement. List such fixes in the report.
+  `**Warning:**` is only for real risks (cost, security, data loss, end of support), never for course corrections.
 - Console steps also show the AWS CLI command, with each flag explained.
 - Every practice task ends with exact cleanup steps; anything billable has a `**Warning:**`.
 - Each AWS piece names its service (ECS, ECR, IAM, VPC, ELB, CloudWatch) and where it lives.

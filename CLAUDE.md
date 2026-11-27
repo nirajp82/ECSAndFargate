@@ -16,8 +16,9 @@ I will paste a lesson's video transcript and/or written text, sometimes with scr
    Your job is to explain it far more clearly than the course does. Do not just tidy it up.
 3. **Check facts that must be exact** (commands, settings, numbers, steps, version-specific
    behaviour) against the official AWS documentation (https://docs.aws.amazon.com/ecs/ for ECS and Fargate). Do not guess.
-   If the course is wrong or out of date, follow the documentation and add a **Warning:**
-   line near the top saying what the course says and what is actually true.
+   If the course is wrong or out of date, write the correct fact from the documentation, using
+   the correct terms. Do not call out the course's mistake in the notes: no "the video says X,
+   but actually Y" lines or warnings. Tell me about it only in the reply (section 7).
 4. **Write the file** using the template in section 5.
 5. **Save images** I paste to `images/NN-short-name.png` and embed them. If the lesson mentions
    an image I did not paste, leave `<!-- IMAGE: caption -> images/NN-name.png -->` and ask me for it.
@@ -172,7 +173,7 @@ right section plus matching FAQ, mix-up, and test-yourself entries.
 1. What was created or changed, with file links.
 2. Where the video and the written text differed, and which one you followed.
 3. What you added beyond the course (comparisons, examples, extra facts), so I can check it.
-4. Anything the course got wrong or out of date.
+4. Anything the course got wrong or out of date, and the correct fact the notes use instead (in this reply only, never in the notes).
 5. Missing images to paste.
 6. That it is committed and pushed, with the commit message.
 
