@@ -135,6 +135,20 @@ Scaling's job is to change the number of pods. You change "three" to "six" with 
 
 **Important:** All three jobs come from one loop. Kubernetes compares the desired state with the real state, and acts on any difference. It never stops checking.
 
+```mermaid
+flowchart TD
+    want["Desired state in etcd<br/>3 web pods"] --> compare{"How many pods<br/>are running?"}
+    compare -- "Fewer than 3<br/>(a pod or node died)" --> start["Start new pods<br/>on healthy nodes"]
+    compare -- "More than 3<br/>(you scaled down)" --> stop["Stop the extra pods"]
+    compare -- "Exactly 3" --> wait["Do nothing"]
+    start --> compare
+    stop --> compare
+    wait --> compare
+    style want fill:#1e3a5f,stroke:#5b9bd5,color:#ffffff
+    style start fill:#2d4a2d,stroke:#7fbf7f,color:#ffffff
+    style stop fill:#5a3a1e,stroke:#d5a05b,color:#ffffff
+```
+
 #### ECS and EKS side by side
 
 | | Amazon ECS | Amazon EKS |
@@ -176,6 +190,38 @@ A worker node's job is to run pods. Each node has three parts:
 | kube-proxy | Sets up network rules so traffic reaches the right pod |
 
 The kubelet plays the same role as the ECS container agent on an ECS container instance.
+
+#### How the parts are layered
+
+```mermaid
+flowchart LR
+    you["You<br/>kubectl"]
+    subgraph cp["Control plane: decides"]
+        api["API server"]
+        etcd[("etcd<br/>cluster state")]
+        sch["Scheduler"]
+        cm["Controller manager"]
+        sch --> api
+        cm --> api
+        api --> etcd
+    end
+    subgraph node1["Worker node 1: runs pods"]
+        k1["kubelet"] --> rt1["Container runtime"] --> p1["Web pod"]
+        kp1["kube-proxy"]
+    end
+    subgraph node2["Worker node 2: runs pods"]
+        k2["kubelet"] --> rt2["Container runtime"] --> p2["Web pod"]
+        kp2["kube-proxy"]
+    end
+    you --> api
+    k1 --> api
+    k2 --> api
+    style cp fill:#1e3a5f,stroke:#5b9bd5,color:#ffffff
+    style node1 fill:#2d4a2d,stroke:#7fbf7f,color:#ffffff
+    style node2 fill:#2d4a2d,stroke:#7fbf7f,color:#ffffff
+```
+
+Every arrow points at the API server. The scheduler, the controller manager, and each kubelet never talk to each other directly. They all read and write through the API server, and only the API server touches etcd.
 
 #### Let's follow what happens when you ask for three web pods
 
@@ -241,6 +287,23 @@ If you run Kubernetes yourself on EC2 instances, your team must:
 | Your apps, their security, and monitoring | You | You |
 | Use it when | You need full control, or must run where EKS is not available | You want Kubernetes without running its control plane |
 
+```mermaid
+flowchart LR
+    subgraph self["Self-managed Kubernetes"]
+        direction TB
+        a1["Your apps"]:::you --> a2["Worker nodes"]:::you --> a3["Control plane:<br/>API server, etcd"]:::you --> a4["EC2 instances, VPC"]:::you
+    end
+    subgraph eks["Amazon EKS"]
+        direction TB
+        b1["Your apps"]:::you --> b2["Worker nodes<br/>(you, or AWS in Auto Mode)"]:::mixed --> b3["Control plane:<br/>API server, etcd"]:::aws --> b4["VPC"]:::you
+    end
+    classDef you fill:#2d4a2d,stroke:#7fbf7f,color:#ffffff
+    classDef aws fill:#1e3a5f,stroke:#5b9bd5,color:#ffffff
+    classDef mixed fill:#5a3a1e,stroke:#d5a05b,color:#ffffff
+```
+
+Green is your work, blue is AWS's work, and orange depends on the node option you choose (section 4).
+
 Each EKS cluster gets its own control plane. It is not shared with other clusters or AWS accounts. It runs in an AWS-owned account and VPC. Your worker nodes reach it through the cluster's *API server endpoint*, a URL that EKS gives each cluster.
 
 #### Why this division pays off
@@ -289,6 +352,23 @@ The nodes are still EC2 instances in your account, but you cannot connect to the
 | Auto Mode | AWS, completely | No | You want to focus on apps and let AWS run the nodes |
 | Fargate | AWS; there is no node you can see | No | Each pod should get its own isolated compute, and you need no GPUs or agents on every node |
 
+#### Choosing an option
+
+```mermaid
+flowchart TD
+    q1{"Do you need a custom AMI,<br/>OS settings, or SSH access?"}
+    q1 -- Yes --> q2{"Do you want EKS to<br/>handle node updates?"}
+    q2 -- Yes --> mng["Managed node groups"]
+    q2 -- "No, I need full control" --> self["Self-managed nodes"]
+    q1 -- No --> q3{"Should each pod get its own<br/>compute, with no nodes at all?"}
+    q3 -- Yes --> fg["Fargate"]
+    q3 -- No --> auto["Auto Mode"]
+    style auto fill:#2d4a2d,stroke:#7fbf7f,color:#ffffff
+    style mng fill:#1e3a5f,stroke:#5b9bd5,color:#ffffff
+    style self fill:#5a3a1e,stroke:#d5a05b,color:#ffffff
+    style fg fill:#4a2d4a,stroke:#bf7fbf,color:#ffffff
+```
+
 This mirrors ECS: self-managed nodes are like ECS on EC2 container instances, and EKS on Fargate is like ECS on Fargate ([Lesson 7](../02-ecs/07-intro-to-fargate.md)).
 
 ---
@@ -318,6 +398,25 @@ EKS runs at least two API server instances and three etcd instances. They sit in
 3. Two of three etcd members still run. That is a majority, so etcd keeps saving changes.
 4. EKS launches replacement instances, in a healthy zone if needed.
 5. Your kubectl commands kept working throughout, and so did the API server endpoint.
+
+```mermaid
+flowchart LR
+    subgraph before["Before: all three zones healthy"]
+        direction TB
+        x1["AZ a: API server, etcd"]:::ok
+        x2["AZ b: API server, etcd"]:::ok
+        x3["AZ c: etcd"]:::ok
+    end
+    subgraph after["After: AZ a fails"]
+        direction TB
+        y1["AZ a: lost"]:::bad
+        y2["AZ b: API server answers,<br/>etcd votes"]:::ok
+        y3["AZ c: etcd votes<br/>2 of 3 is a majority"]:::ok
+    end
+    before --> after
+    classDef ok fill:#2d4a2d,stroke:#7fbf7f,color:#ffffff
+    classDef bad fill:#5a1e1e,stroke:#d55b5b,color:#ffffff
+```
 
 #### Your part: the worker nodes
 
@@ -440,6 +539,8 @@ You should be able to explain these without looking:
 - [ ] Draw the control plane and the worker nodes from memory. Label the four control plane parts and the three node parts.
 - [ ] Explain, out loud, what happens to running pods when the control plane is unreachable.
 - [ ] Open the EKS console, choose **Create cluster**, and read the **Quick configuration (with EKS Auto Mode)** form. Choose **Cancel** at the end, so nothing is created or billed.
+
+  <!-- IMAGE: EKS console, Create cluster page with Quick configuration (with EKS Auto Mode) selected -> images/21-eks-create-cluster-auto-mode.png -->
 - [ ] Work out the yearly control plane cost of one cluster on standard support, then on extended support.
 - [ ] After lesson 24 installs eksctl and kubectl, create a small Auto Mode cluster, then delete it.
 
