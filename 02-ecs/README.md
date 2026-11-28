@@ -386,6 +386,34 @@ What to look at, from top to bottom:
 5. **Task role** and **Task execution role** are two separate roles. The task role is for your code. The task execution role is for ECS, to pull the image and send logs.
 6. **Container - 1** starts the list of containers. Each one has its own section.
 
+#### The same form when you tick Fargate
+
+![The ECS console's Create task definition form with only AWS Fargate ticked under Launch type. Network mode is greyed out and fixed to awsvpc. Task size CPU and Memory are drop-down lists, set to 1 vCPU and 3 GB.](../images/section2-fargate-task-definition.png)
+
+Tick **AWS Fargate** instead of EC2, and two fields change:
+
+| Field | With EC2 ticked | With Fargate ticked |
+|:---|:---|:---|
+| Network mode | You choose: `bridge`, `awsvpc`, `host`, or `none` | Greyed out and fixed to `awsvpc` |
+| Task size | Free text boxes. Optional on EC2. | Drop-down lists of allowed values. Required. |
+| What the task size does | Reserves room on a container instance you already pay for | Sizes the compute that AWS gives this task alone, and sets its price |
+
+The Fargate drop-downs offer only these CPU and memory pairs:
+
+| CPU | Memory you can choose |
+|:---|:---|
+| 0.25 vCPU | 512 MiB, 1 GB, or 2 GB |
+| 0.5 vCPU | 1 GB to 4 GB |
+| 1 vCPU | 2 GB to 8 GB |
+| 2 vCPU | 4 GB to 16 GB |
+| 4 vCPU | 8 GB to 30 GB |
+
+So 1 vCPU with 3 GB, as in the screenshot, is allowed. 2 vCPU with 512 MiB is not.
+
+**Important:** If you tick both EC2 and Fargate, ECS checks the task definition against both. Fargate's stricter rules then apply even when a task runs on EC2: `awsvpc` mode and an allowed pair.
+
+**Important:** On EC2, the task size is only a reservation. ECS places the task on a container instance with enough unreserved CPU and memory. If no instance has room, the task waits in `PROVISIONING` for a new instance, or it fails to place.
+
 ![The Container - 1 section of the form: name, Image URI, and Essential container set to Yes. Port mappings with host port 554 to container port 554 for TCP and UDP. A blue note says bridge network mode is selected and dynamic host port mappings are used by default, unless you specify a host port. Then Resource allocation limits: CPU, GPU, Memory hard limit, and Memory soft limit.](https://files.readme.io/6b208aa-lumeo-ecs-task-2.png)
 
 *Source: [Lumeo docs, AWS ECS guide](https://docs.lumeo.com/docs/aws-elastic-container-service). The screenshot shows Lumeo's own GPU app, so its values differ from the `MyWebApi` example. The ECS console layout may have changed since it was taken.*
