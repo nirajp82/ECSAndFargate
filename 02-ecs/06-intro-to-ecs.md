@@ -146,8 +146,8 @@ An orchestrator works like a restaurant's head waiter. Guests (containers) arriv
 
 | | Docker Compose | Amazon ECS |
 |:---|:---|:---|
-| Runs on | One machine | Many EC2 instances, or Fargate |
-| Restarts failed containers | Only with a restart policy, on that one machine | Yes, on any healthy instance |
+| Runs on | One host | Many EC2 instances, or Fargate |
+| Restarts failed containers | Only with a restart policy, on that one host | Yes, on any healthy instance |
 | Use it when | You develop or test on your own laptop. | You run containers in production on AWS. |
 
 ---

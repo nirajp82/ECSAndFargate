@@ -35,6 +35,12 @@ It also checks the step-by-step rules (CLAUDE.md section 2a): tables wider than 
 
 Read every line from top to bottom. The script cannot judge these, so check each one by reading:
 
+**AWS names (CLAUDE.md section 2, "Use AWS's own names")**
+- Every AWS thing uses its AWS documentation name: ENI, not "network card"; security group, not "firewall";
+  container instance, not "container host"; EC2 instance, not "machine" or "server". A plain explanation may
+  follow the AWS name, never replace it. The checker flags common slips; look for new ones too and add them
+  to `aws_terms` in `check_lesson.py`.
+
 **Plain English (CLAUDE.md section 2)**
 - Plain idea first, technical term second. No sentence leads with jargon.
 - Every technical term is defined the first time it appears, and appears in "Words to know".

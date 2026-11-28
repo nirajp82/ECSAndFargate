@@ -55,6 +55,17 @@ Write for a beginner, as if explaining to a friend.
 - Explain every tool, command, and code line in the running example, even "obvious" ones.
 - Explain code with short comments inside the code block, not with a list after it.
 
+### Use AWS's own names
+- Name every AWS thing by the name AWS uses in its documentation: "elastic network interface (ENI)",
+  "security group", "network ACL", "container instance", "EC2 instance", "VPC", "VPC component".
+- Never swap in a generic or non-AWS name such as "network card", "firewall", "firewall rules",
+  "container host", "machine", "server" (for an EC2 instance), or "private network" (for a VPC).
+- A plain explanation may follow the AWS name, but never replaces it: "a security group, a set of
+  rules that acts as a virtual firewall". Everyday comparisons are fine when written as comparisons
+  ("Think of an office building...").
+- Docker and Linux pieces keep their own official names: Docker bridge, network namespace, host port.
+- `check_lesson.py` flags the common slips. Add any new slip you find to its `aws_terms` list.
+
 ### Always say when to use what
 Whenever a lesson has options to choose between, say plainly when to pick each one.
 Comparison tables get a "Use it when" entry. If the things compared are the columns, make

@@ -15,7 +15,7 @@
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
 | [1. The network an EC2 cluster needs](#1-the-network-an-ec2-cluster-needs) | The VPC, the four subnets, and what lives in each |
-| [2. Why the container hosts need a way out](#2-why-the-container-hosts-need-a-way-out) | What the hosts must reach, and the three ways to reach it |
+| [2. Why the container instances need a way out](#2-why-the-container-instances-need-a-way-out) | What the hosts must reach, and the three ways to reach it |
 | [3. The route tables and ACLs in ECSDemo](#3-the-route-tables-and-acls-in-ecsdemo) | Which table each subnet uses, and the two allow-all ACLs |
 | [4. Building the network with CloudFormation](#4-building-the-network-with-cloudformation) | The template, creating the stack, and checking the result |
 | [Common mix-ups](#common-mix-ups) | Wrong ideas beginners often have |
@@ -27,7 +27,7 @@
 
 ### Revision summary
 
-**Why it matters:** EC2 container hosts should not be reachable from the internet, but they must still reach Amazon ECS and Amazon ECR. The network gives them outbound access only.
+**Why it matters:** EC2 container instances should not be reachable from the internet, but they must still reach Amazon ECS and Amazon ECR. The network gives them outbound access only.
 
 The ideas behind this network, such as route tables and gateways, are explained step by step in [How traffic moves in a VPC](09a-vpc-traffic-flows.md).
 
@@ -39,8 +39,8 @@ One VPC, `10.0.0.0/16`, in Oregon (`us-west-2`), across two Availability Zones (
 |:---|:---|:---|
 | PublicSubnet1 (AZ 1) | `10.0.0.0/24` | The load balancer and the only NAT gateway |
 | PublicSubnet2 (AZ 2) | `10.0.1.0/24` | The load balancer |
-| PrivateSubnet1 (AZ 1) | `10.0.2.0/24` | EC2 container hosts |
-| PrivateSubnet2 (AZ 2) | `10.0.3.0/24` | EC2 container hosts |
+| PrivateSubnet1 (AZ 1) | `10.0.2.0/24` | EC2 container instances |
+| PrivateSubnet2 (AZ 2) | `10.0.3.0/24` | EC2 container instances |
 
 #### The two route tables
 
@@ -97,7 +97,7 @@ The networking terms (VPC, subnet, route table, internet gateway, NAT gateway, E
 
 ### 1. The network an EC2 cluster needs
 
-An ECS cluster on EC2 needs a network before anything else. That network is a VPC with public subnets facing the internet and private subnets hiding the container hosts.
+An ECS cluster on EC2 needs a network before anything else. That network is a VPC with public subnets facing the internet and private subnets hiding the container instances.
 
 If route tables and gateways are new to you, read [How traffic moves in a VPC](09a-vpc-traffic-flows.md) first.
 
@@ -106,10 +106,10 @@ Imagine you want to run a web app as containers on EC2 hosts in Oregon. Users mu
 | Part | Value | What it is |
 |:---|:---|:---|
 | Stack name | `ECSDemo` | The name CloudFormation gives this group of resources |
-| VPC | `ECSDemo`, `10.0.0.0/16` | The private network, with 65,536 addresses |
+| VPC | `ECSDemo`, `10.0.0.0/16` | The virtual network, with 65,536 addresses |
 | Template file | `02-ecs/templates/ECSVPC.yaml` in this repo | The file you upload to CloudFormation |
 
-A VPC is like an office building. Public subnets are the reception area, open to visitors. Private subnets are the locked back offices, where the staff (the container hosts) work.
+A VPC is like an office building. Public subnets are the reception area, open to visitors. Private subnets are the locked back offices, where the staff (the container instances) work.
 
 #### What lives where
 
@@ -121,8 +121,8 @@ A VPC is like an office building. Public subnets are the reception area, open to
 |:---|:---|:---|:---|
 | PublicSubnet1 | `10.0.0.0/24` | AZ 1 | Load balancer and the NAT gateway |
 | PublicSubnet2 | `10.0.1.0/24` | AZ 2 | Load balancer |
-| PrivateSubnet1 | `10.0.2.0/24` | AZ 1 | EC2 container hosts |
-| PrivateSubnet2 | `10.0.3.0/24` | AZ 2 | EC2 container hosts |
+| PrivateSubnet1 | `10.0.2.0/24` | AZ 1 | EC2 container instances |
+| PrivateSubnet2 | `10.0.3.0/24` | AZ 2 | EC2 container instances |
 
 #### Why each piece goes there
 
@@ -130,16 +130,16 @@ A VPC is like an office building. Public subnets are the reception area, open to
 |:---|:---|
 | Application Load Balancer (ELB), in both public subnets | Users on the internet must reach it. An Application Load Balancer needs subnets in at least two AZs. |
 | NAT gateway, in `PublicSubnet1` | It needs the internet gateway to send traffic out. |
-| EC2 container hosts, in an Auto Scaling group, in both private subnets | Nobody on the internet can connect to them. Two AZs keep the app running if one AZ fails. |
+| EC2 container instances, in an Auto Scaling group, in both private subnets | Nobody on the internet can connect to them. Two AZs keep the app running if one AZ fails. |
 | Containers (ECS tasks), on the hosts | They run on the hosts, so they sit in the private subnets too. |
 
 Users never talk to a host directly. They send requests to the load balancer, which forwards each one to a container on a host. A later lesson builds the load balancer, the Auto Scaling group, and the tasks.
 
 ---
 
-### 2. Why the container hosts need a way out
+### 2. Why the container instances need a way out
 
-A container host is hidden in a private subnet, but it still has to call two AWS services that live outside the VPC.
+A container instance is hidden in a private subnet, but it still has to call two AWS services that live outside the VPC.
 
 | Who on the host | Must reach | Why |
 |:---|:---|:---|
@@ -366,7 +366,7 @@ You should be able to explain these without looking:
 #### Security
 
 - Keep hosts in private subnets. Only the load balancer should face the internet.
-- The default VPC in every region has only public subnets. Do not put container hosts there.
+- The default VPC in every region has only public subnets. Do not put container instances there.
 
 ---
 

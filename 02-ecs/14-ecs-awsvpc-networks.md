@@ -14,9 +14,9 @@
 |:---|:---|
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
-| [1. One network card for every task](#1-one-network-card-for-every-task) | The host's ENI, each task's ENI, a security group per task, and tasks with several containers |
+| [1. One ENI for every task](#1-one-eni-for-every-task) | The host's ENI, each task's ENI, a security group per task, and tasks with several containers |
 | [2. Traffic goes straight to the task](#2-traffic-goes-straight-to-the-task) | No port mapping, `ip` target groups, and why latency drops |
-| [3. The two limits: network cards and IP addresses](#3-the-two-limits-network-cards-and-ip-addresses) | ENIs per instance type, subnet addresses, and ENI trunking |
+| [3. The two limits: ENIs and IP addresses](#3-the-two-limits-enis-and-ip-addresses) | ENIs per instance type, subnet addresses, and ENI trunking |
 | [4. How awsvpc tasks reach the internet](#4-how-awsvpc-tasks-reach-the-internet) | NAT gateway on EC2, public IP or NAT on Fargate |
 | [5. Bridge mode versus awsvpc mode](#5-bridge-mode-versus-awsvpc-mode) | The two modes side by side |
 | [Common mix-ups](#common-mix-ups) | Wrong ideas beginners often have |
@@ -28,7 +28,7 @@
 
 ### Revision summary
 
-**Why it matters:** In `bridge` mode, every container on a host shares one IP address and one security group. `awsvpc` mode gives each task its own network card, so each task gets its own address and its own firewall rules.
+**Why it matters:** In `bridge` mode, every container on a host shares one IP address and one security group. `awsvpc` mode gives each task its own elastic network interface (ENI), private IP address, and security groups.
 
 #### How awsvpc mode works
 
@@ -49,7 +49,7 @@
 | Load balancer target type | `instance` | `ip` |
 | Software hop on the host | The Docker bridge | None, so lower latency |
 | Launch types | EC2 only | EC2 and Fargate |
-| Use it when | You need many small tasks per host and they can share firewall rules | Tasks need their own firewall rules, or run on Fargate |
+| Use it when | You need many small tasks per host and they can share security group rules | Tasks need their own security groups, or run on Fargate |
 
 #### The two limits
 
@@ -94,25 +94,25 @@ VPC endpoints are the private alternative to a NAT gateway.
 | Network mode | A task definition setting that says how its containers connect to the network: `bridge`, `awsvpc`, `host`, or `none`. |
 | `awsvpc` mode | Each task gets its own ENI, with its own private IP address in the Virtual Private Cloud (VPC) and its own security groups. |
 | `bridge` mode | Containers share the host's ENI and reach the network through Docker's bridge and port mapping ([Lesson 13](13-ecs-bridge-networks.md)). |
-| Elastic network interface (ENI) | A virtual network card in Amazon EC2. It holds a private IP address, and security groups attach to it. |
+| Elastic network interface (ENI) | A VPC component that an EC2 instance or a task uses to send and receive traffic. It holds a private IP address, and security groups attach to it. |
 | Primary ENI | The ENI an EC2 instance gets at launch. The host's own processes use it. |
 | Task ENI | An extra ENI that ECS creates for one `awsvpc` task and deletes when the task stops. |
-| Network namespace | A Linux feature that gives a group of processes its own private network: its own addresses, ports, and `localhost`. |
-| Security group | A firewall attached to an ENI. It says which traffic may come in and go out. |
+| Network namespace | A Linux feature that gives a group of processes its own network stack: its own interfaces, addresses, ports, and `localhost`. |
+| Security group | A set of rules attached to an ENI that says which traffic may come in and go out. It acts as a virtual firewall. |
 | Target group | The list of places an Application Load Balancer (ALB) sends traffic to. |
 | Target type `ip` | A target group whose entries are IP addresses, such as task ENIs. `awsvpc` tasks need this type. |
 | Latency | The delay before data arrives. Every extra step on the path adds a little. |
 | ENI trunking | An ECS feature that lets many task ENIs share one special "trunk" ENI, so a host can run more `awsvpc` tasks. |
 | CIDR block | The range of IP addresses a VPC or subnet owns, such as `10.0.2.0/24`. |
-| NAT gateway | A VPC piece in a public subnet. It lets machines in private subnets start connections out to the internet. |
+| NAT gateway | A VPC component in a public subnet. It lets resources in private subnets start connections out to the internet. |
 
 ---
 
-### 1. One network card for every task
+### 1. One ENI for every task
 
-Imagine you run two tasks on one container host in the `ECSDemo` cluster. One is the public `WebServers` nginx task from [Lesson 11](11-launch-web-server-as-a-task.md). The other is an internal admin page. You want the web task open to the load balancer, and the admin task open only to your office. [Lesson 13](13-ecs-bridge-networks.md#limit-2-one-security-group-for-every-container-on-the-host) showed that `bridge` mode cannot do this. That goal needs three things:
+Imagine you run two tasks on one container instance in the `ECSDemo` cluster. One is the public `WebServers` nginx task from [Lesson 11](11-launch-web-server-as-a-task.md). The other is an internal admin page. You want the web task open to the load balancer, and the admin task open only to your office. [Lesson 13](13-ecs-bridge-networks.md#limit-2-one-security-group-for-every-container-on-the-host) showed that `bridge` mode cannot do this. That goal needs three things:
 
-- A separate network card for each task.
+- A separate ENI for each task.
 - A separate IP address for each task.
 - A separate security group on each card.
 
@@ -166,7 +166,7 @@ If the same computer tried `10.0.2.51`, the web task's security group would drop
 
 A task can hold more than one container, but it still gets only one ENI. All its containers share that ENI, its IP address, and its security groups.
 
-ECS puts every container in the task into one shared private network, called a *network namespace*. The containers behave like two programs on one computer: they share one address, and each one owns its own port.
+ECS puts every container in the task into one shared *network namespace*, which holds the task's ENI. The containers behave like two programs on one computer: they share one address, and each one owns its own port.
 
 For example, a `WebShop` task runs two containers, with the task ENI `10.0.2.53`:
 
@@ -186,7 +186,7 @@ Three rules follow from this:
 
 - **Each container needs its own port.** Two containers in one task cannot both listen on port 80. The second one fails to start its server, because the port is already taken.
 - **Containers in one task talk over `localhost`.** For example, `nginx` sends requests to `http://localhost:5000` to reach the API. That traffic never leaves the task.
-- **Firewall rules cover the whole task.** If one container needs different security group rules, put it in its own task.
+- **Security groups cover the whole task.** If one container needs different security group rules, put it in its own task.
 
 **Important:** When an ECS service connects a task to a load balancer, you name the container and its port, such as `nginx` and `80`. ECS then registers `10.0.2.53:80` in the target group, so the load balancer reaches the right container.
 
@@ -237,7 +237,7 @@ Two copies of `WebServers` run on one host. ECS gave them `10.0.2.51` and `10.0.
 ```mermaid
 flowchart LR
     B["Browser"] --> ALB["Application Load Balancer<br/>(ELB, public subnets)"]
-    subgraph HOST["EC2 container host, PrivateSubnet1"]
+    subgraph HOST["EC2 container instance, PrivateSubnet1"]
         H["Primary ENI 10.0.2.32<br/>ECS agent, Docker"]
         E1["Task ENI 10.0.2.51"] --> C1["Container 1<br/>port 80"]
         E2["Task ENI 10.0.2.52"] --> C2["Container 2<br/>port 80"]
@@ -255,7 +255,7 @@ In `bridge` mode, every request passed through the Docker bridge, which is softw
 
 ---
 
-### 3. The two limits: network cards and IP addresses
+### 3. The two limits: ENIs and IP addresses
 
 `awsvpc` mode costs two resources for every task: one ENI on the host, and one IP address in the subnet.
 
@@ -345,7 +345,7 @@ Both modes run the same containers. They differ in what each task owns.
 | | `bridge` mode | `awsvpc` mode |
 |:---|:---|:---|
 | What the task owns | A container address inside the host only | Its own ENI and VPC IP address |
-| Firewall rules | Shared with every container on the host | Its own security groups |
+| Security groups | The host's, shared with every container on the host | Its own |
 | Tasks per host limited by | Free host ports and resources | Free ENIs and resources |
 | Use it when | Many small, trusted tasks share a host and ENIs are scarce | Tasks need isolation, a load balancer by IP, or Fargate |
 

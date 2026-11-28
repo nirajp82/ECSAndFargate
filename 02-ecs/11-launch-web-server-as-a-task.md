@@ -14,7 +14,7 @@
 |:---|:---|
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
-| [1. Look at the container hosts first](#1-look-at-the-container-hosts-first) | The Auto Scaling group, the hosts, and their IAM role |
+| [1. Look at the container instances first](#1-look-at-the-container-instances-first) | The Auto Scaling group, the hosts, and their IAM role |
 | [2. Write a task definition](#2-write-a-task-definition) | Family, network mode, size, container, port mapping, memory limits |
 | [3. Run the task on the cluster](#3-run-the-task-on-the-cluster) | Run new task, placement, desired versus actual state |
 | [4. Test the web server from inside the VPC](#4-test-the-web-server-from-inside-the-vpc) | A test instance in a public subnet, and `curl` |
@@ -29,7 +29,7 @@
 
 #### What you do
 
-1. In Amazon Elastic Compute Cloud (EC2), you look at the Auto Scaling group and the two container hosts that the `ECSDemo` cluster created. Each host has the `ecsInstanceRole` Identity and Access Management (IAM) role.
+1. In Amazon Elastic Compute Cloud (EC2), you look at the Auto Scaling group and the two container instances that the `ECSDemo` cluster created. Each host has the `ecsInstanceRole` Identity and Access Management (IAM) role.
 2. In Amazon Elastic Container Service (ECS), you create a **task definition** named `WebServers`. It is a saved recipe for one `nginx` web server container.
 3. You **run two tasks** from that task definition on the `ECSDemo` cluster. ECS puts one task on each host.
 4. You start a small test EC2 instance in a public subnet of the same Virtual Private Cloud (VPC). From it, you run `curl` against each host's private IP address and see the "Welcome to nginx!" page.
@@ -40,7 +40,7 @@
 |:---|:---|:---|
 | Family | `WebServers` | The task definition's name. Each save adds a revision: `WebServers:1`, `WebServers:2`. |
 | Launch type | EC2 | The task runs on your EC2 hosts, not on AWS Fargate. |
-| Network mode | `bridge` | Containers sit on Docker's private network inside the host and are reached through a host port. |
+| Network mode | `bridge` | Containers sit on Docker's bridge network inside the host and are reached through a host port. |
 | Task size | 0.25 vCPU (256 CPU units), 0.25 GB (256 MiB) | ECS reserves this much of a host for the task. |
 | Task role | None | The container calls no other AWS service. |
 | Container | `WebServerContainer`, image `nginx:latest` from Docker Hub, essential | If an essential container stops, ECS stops the whole task. |
@@ -75,7 +75,7 @@ The hosts are in private subnets with no public IP, so the internet cannot reach
 | Choice | Use it when | Example |
 |:---|:---|:---|
 | `bridge` network mode | Tasks run on EC2 hosts and many tasks can share the host's IP address | Several small web apps on one large host |
-| `awsvpc` network mode | Each task needs its own VPC IP address and security group, or it runs on Fargate | A payments API with strict firewall rules |
+| `awsvpc` network mode | Each task needs its own VPC IP address and security group, or it runs on Fargate | A payments API with strict security group rules |
 | Static port mapping | One copy per host is enough, or for a quick test | This lesson's nginx test |
 | Dynamic port mapping | You need many copies of the task on one host, behind a load balancer | A busy web service |
 
@@ -85,7 +85,7 @@ The hosts are in private subnets with no public IP, so the internet cannot reach
 
 - **A teammate runs two tasks with host port 80 on one host and the second stays PENDING:** Only one container can use port 80 on a host. Use dynamic port mapping, `awsvpc` mode, or more hosts.
 - **A developer stops a standalone task and asks why ECS did not restart it:** Standalone tasks are never replaced. Use a service to keep tasks running.
-- **A manager asks why `curl` to the host works from the test instance but not from a laptop:** The hosts are in private subnets with no public IP. Only machines inside the VPC can reach them until a load balancer is added.
+- **A manager asks why `curl` to the host works from the test instance but not from a laptop:** The hosts are in private subnets with no public IP. Only instances inside the VPC can reach them until a load balancer is added.
 
 ---
 
@@ -100,8 +100,8 @@ The hosts are in private subnets with no public IP, so the internet cannot reach
 | Service | An ECS setting that keeps a chosen number of tasks running and replaces any that stop. A later lesson covers services. |
 | Launch type | Where a task runs: `EC2` (your own hosts) or `FARGATE` (servers AWS runs for you). |
 | Network mode | How a task's containers connect to the network. On Linux EC2 hosts the choices are `bridge`, `awsvpc`, `host`, and `none`. |
-| `bridge` mode | Docker gives each container an address on a private network inside the host. Traffic reaches the container through a port on the host. Works only on EC2 hosts. |
-| `awsvpc` mode | Each task gets its own network card, called an elastic network interface (ENI), with its own private IP address in the VPC. Required on Fargate. |
+| `bridge` mode | Docker gives each container an address on Docker's bridge network inside the host. Traffic reaches the container through a port on the host. Works only on EC2 hosts. |
+| `awsvpc` mode | Each task gets its own elastic network interface (ENI), with its own private IP address in the VPC. Required on Fargate. |
 | Port mapping | A rule that sends traffic arriving at a host port to a container port. Same idea as `docker run -p`. |
 | Static port mapping | You choose the host port yourself, such as 80. Only one container per host can use it. |
 | Dynamic port mapping | You leave the host port empty, and Docker picks a free high port for each container. A later lesson covers it. |
@@ -118,9 +118,9 @@ The hosts are in private subnets with no public IP, so the internet cannot reach
 
 ---
 
-### 1. Look at the container hosts first
+### 1. Look at the container instances first
 
-The container hosts are the EC2 instances that run your containers. Before you run a task, you check that they exist and that ECS controls them.
+The container instances are the EC2 instances that run your containers. Before you run a task, you check that they exist and that ECS controls them.
 
 | What you open | What you see | Why it matters |
 |:---|:---|:---|
@@ -167,7 +167,7 @@ A task can hold several containers that belong together. For example, nginx plus
 
 #### Bridge network mode and static port mapping
 
-In `bridge` mode, Docker gives each container an address on a private network inside the host, such as `172.17.0.2`. Nothing outside the host can use that address. Traffic reaches the container through a port on the host instead. A port mapping of host port 80 to container port 80 does exactly what `docker run -p 80:80 nginx` does; see [port mapping in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/03_DockerRun/02_PortMapping.md).
+In `bridge` mode, Docker gives each container an address on Docker's bridge network inside the host, such as `172.17.0.2`. Nothing outside the host can use that address. Traffic reaches the container through a port on the host instead. A port mapping of host port 80 to container port 80 does exactly what `docker run -p 80:80 nginx` does; see [port mapping in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/03_DockerRun/02_PortMapping.md).
 
 ![Bridge mode with static port mapping: in a private subnet, two EC2 instances each receive traffic on port 80 at their own IP address, and a network bridge passes it to port 3000 in the container](../images/11-bridge-static-port-mapping.png)
 
@@ -179,8 +179,8 @@ Static means you fix the host port. A host has only one port 80, so only one cop
 |:---|:---|:---|
 | Where it works | EC2 hosts only | EC2 hosts and Fargate |
 | Address you connect to | The host's IP address and host port | The task's own VPC IP address |
-| Firewall | The host's security group, shared by all its tasks | A security group for each task |
-| Use it when | Many small tasks share a host, and you want to save IP addresses | Each task needs its own address and firewall, or it runs on Fargate |
+| Security group | The host's security group, shared by all its tasks | A security group for each task |
+| Use it when | Many small tasks share a host, and you want to save IP addresses | Each task needs its own address and security group, or it runs on Fargate |
 
 #### Memory hard limit and soft limit
 
@@ -273,7 +273,7 @@ A service checks the real number of tasks against its desired count again and ag
 
 | Status | What is happening |
 |:---|:---|
-| `PROVISIONING` | ECS does setup before launch, such as creating a network card in `awsvpc` mode. Quick in `bridge` mode. |
+| `PROVISIONING` | ECS does setup before launch, such as creating and attaching the task's ENI in `awsvpc` mode. Quick in `bridge` mode. |
 | `PENDING` | ECS waits for the agent on the host to act. |
 | `ACTIVATING` | The agent pulls the image, creates the container, and sets up networking. |
 | `RUNNING` | The container is up. |
@@ -310,10 +310,10 @@ flowchart LR
             T["TestEC2<br/>t2.micro, public IP<br/>you run curl here"]
         end
         subgraph PRIV1["PrivateSubnet1"]
-            H1["Container host 1<br/>private IP 10.0.2.25, port 80"] --> C1["nginx container<br/>port 80"]
+            H1["Container instance 1<br/>private IP 10.0.2.25, port 80"] --> C1["nginx container<br/>port 80"]
         end
         subgraph PRIV2["PrivateSubnet2"]
-            H2["Container host 2<br/>private IP 10.0.3.71, port 80"] --> C2["nginx container<br/>port 80"]
+            H2["Container instance 2<br/>private IP 10.0.3.71, port 80"] --> C2["nginx container<br/>port 80"]
         end
     end
     YOU["You, in the browser<br/>EC2 Instance Connect"] -->|SSH port 22| T
@@ -339,7 +339,7 @@ The IP addresses are examples. Yours will differ.
    | Auto-assign public IP | Enable | EC2 Instance Connect needs a public IP address. |
    | Security group | New group `TestServerSG`, SSH (port 22) from anywhere | Lets EC2 Instance Connect reach the instance. |
 
-2. **You copy each host's private IP.** In EC2, **Instances**, choose a container host and copy **Private IPv4 address**.
+2. **You copy each host's private IP.** In EC2, **Instances**, choose a container instance and copy **Private IPv4 address**.
 3. **You connect.** Select `TestEC2`, choose **Connect**, then **EC2 Instance Connect**, then **Connect**. A terminal opens in your browser.
 4. **You send the request.** You type the command below. The test instance sends the request to port 80 on the host. Bridge mode passes it to port 80 in the nginx container, and nginx replies.
 
@@ -365,7 +365,7 @@ curl http://10.0.2.25    # send an HTTP GET request to host 1 on port 80 and pri
 4. **The host** receives the request on its port 80. **Docker's bridge network** passes it to port 80 inside the nginx container, at an address such as `172.17.0.2`.
 5. **nginx** answers with its welcome page, and the reply goes back the same way. The security group lets the reply out automatically, because it is stateful.
 
-The request never touches the internet gateway or the NAT gateway, because both machines are inside the VPC ([How traffic moves in a VPC](09a-vpc-traffic-flows.md#2-route-tables-the-gps-for-leaving-traffic)).
+The request never touches the internet gateway or the NAT gateway, because both instances are inside the VPC ([How traffic moves in a VPC](09a-vpc-traffic-flows.md#2-route-tables-the-gps-for-leaving-traffic)).
 
 The request is allowed because the hosts' security group `ECSDemoSG` allows HTTP on port 80 from anywhere ([Lesson 10](10-create-an-ecs-cluster.md#3-place-the-hosts-in-the-network)). Inside the VPC, every subnet can reach every other subnet by default.
 
@@ -387,7 +387,7 @@ aws ec2 run-instances --region us-west-2 `
   --associate-public-ip-address `
   --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=TestEC2}]"
 
-# Find the container hosts' private IPs: running instances that use the ecsInstanceRole profile
+# Find the container instances' private IPs: running instances that use the ecsInstanceRole profile
 aws ec2 describe-instances --region us-west-2 `
   --filters "Name=instance-state-name,Values=running" "Name=iam-instance-profile.arn,Values=*ecsInstanceRole" `
   --query "Reservations[].Instances[].[InstanceId,PrivateIpAddress,Placement.AvailabilityZone]" --output table
@@ -401,7 +401,7 @@ aws ec2 describe-instances --region us-west-2 `
 |:---|:---|
 | "A task definition runs containers." | A task definition is only a recipe. **Run new task** or a service starts containers from it. |
 | "For always-on containers, I skip the task definition and use a service." | A service also needs a task definition. The service decides how many tasks run and replaces failed ones. |
-| "In bridge mode each container gets its own VPC IP address." | The container's address is on Docker's private network inside the host. Other machines reach it through the host's IP and host port. Only `awsvpc` gives a task its own VPC address. |
+| "In bridge mode each container gets its own VPC IP address." | The container's address is on Docker's bridge network inside the host. Other instances reach it through the host's IP and host port. Only `awsvpc` gives a task its own VPC address. |
 | "Going over the soft limit sends the container a warning." | Nothing is sent. The soft limit only reserves memory for placement. Only the hard limit stops a container. |
 | "Desired tasks 2 in Run new task means ECS keeps 2 tasks running." | It only starts 2 tasks once. Only a service keeps a desired count and replaces lost tasks. |
 | "ECS restarts a container that hits its hard limit." | The container is killed, and if it is essential the task stops. A standalone task is not replaced; a service would start a new task. |
@@ -417,7 +417,7 @@ It cannot be placed, because both hosts already use port 80. With an Auto Scalin
 </details>
 
 <details>
-<summary>2. Why can the test instance reach a container host, but your laptop cannot?</summary>
+<summary>2. Why can the test instance reach a container instance, but your laptop cannot?</summary>
 
 The hosts are in private subnets and have no public IP address. The test instance is inside the same VPC, and `ECSDemoSG` allows port 80, so it can use the hosts' private IP addresses.
 </details>
@@ -460,7 +460,7 @@ You should be able to explain these without looking:
 #### Security
 
 - SSH from anywhere on `TestServerSG` is for this test only. Terminate the instance afterwards.
-- In `bridge` mode, every task on a host shares that host's security group. Use `awsvpc` mode when tasks need different firewall rules.
+- In `bridge` mode, every task on a host shares that host's security group. Use `awsvpc` mode when tasks need different security group rules.
 
 ---
 

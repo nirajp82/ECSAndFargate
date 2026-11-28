@@ -15,8 +15,8 @@
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
 | [1. Amazon ECR: where the images live](#1-amazon-ecr-where-the-images-live) | What a registry does, tags, encryption, access, and pushing an image |
-| [2. From one app per server to a container host](#2-from-one-app-per-server-to-a-container-host) | Traditional EC2 versus a container host, and what containers share |
-| [3. A cluster of container hosts](#3-a-cluster-of-container-hosts) | How ECS picks a host, and what happens when a host fails |
+| [2. From one app per server to a container instance](#2-from-one-app-per-server-to-a-container-instance) | Traditional EC2 versus a container instance, and what containers share |
+| [3. A cluster of container instances](#3-a-cluster-of-container-instances) | How ECS picks a host, and what happens when a host fails |
 | [4. The ECS agent](#4-the-ecs-agent) | The bridge between ECS and each instance, and how an instance joins a cluster |
 | [5. Looking after the hosts](#5-looking-after-the-hosts) | Patching, the agent, scaling, and the Fargate alternative |
 | [Common mix-ups](#common-mix-ups) | Wrong ideas beginners often have |
@@ -42,11 +42,11 @@ Amazon ECR (Elastic Container Registry) is AWS's private store for container ima
 
 To push, you log Docker in with `aws ecr get-login-password`, tag the image with the repository address, and run `docker push`.
 
-#### EC2 container hosts
+#### EC2 container instances
 
-An EC2 container host is an EC2 instance that runs a container runtime (Docker) and the ECS agent. One host runs many containers that share its operating system and kernel.
+An EC2 container instance is an EC2 instance that runs a container runtime (Docker) and the ECS agent. One host runs many containers that share its operating system and kernel.
 
-| | Traditional EC2 | EC2 container host |
+| | Traditional EC2 | EC2 container instance |
 |:---|:---|:---|
 | What runs on one instance | One app, installed straight on the OS | Many containers, each isolated |
 | What is shared | Nothing: each app has its own instance and bill | One OS, one kernel, one container runtime |
@@ -54,7 +54,7 @@ An EC2 container host is an EC2 instance that runs a container runtime (Docker) 
 
 #### The ECS agent
 
-The ECS agent runs on each EC2 container host and acts as a bridge between the ECS service and the instance. It lets ECS start, stop, and monitor containers on that instance.
+The ECS agent runs on each EC2 container instance and acts as a bridge between the ECS service and the instance. It lets ECS start, stop, and monitor containers on that instance.
 
 1. It registers the instance with the cluster named in `/etc/ecs/ecs.config`.
 2. It reports the instance's free CPU and memory to ECS.
@@ -74,13 +74,13 @@ An instance without the agent is invisible to ECS. The ECS-optimized AMI include
 
 | Choice | Use it when | Example |
 |:---|:---|:---|
-| EC2 container hosts | You need control of the server, GPUs, or cheap steady capacity. | 20 copies of an API running all day on a few large instances. |
+| EC2 container instances | You need control of the server, GPUs, or cheap steady capacity. | 20 copies of an API running all day on a few large instances. |
 | Fargate | You do not want to patch or scale servers. | A web API whose load goes up and down. |
 
 #### Key takeaways
 
 - **A new EC2 instance never appears in the cluster:** Check that the ECS agent is running. Then check `ECS_CLUSTER` in `/etc/ecs/ecs.config` and the instance role.
-- **A security auditor asks who patches the container hosts:** Your team does. Replace the instances with the latest ECS-optimized AMI regularly.
+- **A security auditor asks who patches the container instances:** Your team does. Replace the instances with the latest ECS-optimized AMI regularly.
 - **A team spends too much time on server upkeep:** Use Fargate. ECS still orchestrates, but AWS runs the hosts.
 
 ---
@@ -98,12 +98,12 @@ An instance without the agent is invisible to ECS. The ECS-optimized AMI include
 | AWS KMS | AWS Key Management Service, which stores and controls encryption keys. |
 | IAM | AWS Identity and Access Management, which decides who may do what in an AWS account. |
 | AMI | Amazon Machine Image: the starting disk image an EC2 instance boots from, with its operating system. |
-| Container host | A server that runs containers. On ECS, an EC2 instance that does this is also called a *container instance*. |
+| Container instance | An EC2 instance that runs the ECS container agent and is registered to a cluster. Your tasks run on it. It is also called a container host. |
 | Container runtime | The software that starts and runs containers on a host, such as Docker. |
 | Kernel | The core of the operating system. See [the OS kernel in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_02_OSKernal.md). |
-| ECS agent | The program on each container host that connects it to ECS. Its full name is the *Amazon ECS container agent*. |
+| ECS agent | The program on each container instance that connects it to ECS. Its full name is the *Amazon ECS container agent*. |
 | ECS-optimized AMI | An AMI from AWS with the ECS agent and Docker already installed. |
-| Cluster | A named group of container hosts (or Fargate capacity) that ECS places containers on. |
+| Cluster | A named group of container instances (or Fargate capacity) that ECS places containers on. |
 | Instance role | An IAM role attached to an EC2 instance, which gives programs on it AWS permissions. |
 | User data | A script that EC2 runs once when an instance first boots. |
 | Auto Scaling group | An EC2 feature that keeps between a minimum and a maximum number of instances running. If an instance fails, it starts a replacement. |
@@ -169,15 +169,15 @@ The task definition names the image by that same full address. You build the ima
 
 ---
 
-### 2. From one app per server to a container host
+### 2. From one app per server to a container instance
 
-An EC2 container host is an ordinary EC2 instance that also runs a container runtime. That lets one instance run many separate containers side by side on one operating system.
+An EC2 container instance is an ordinary EC2 instance that also runs a container runtime. That lets one instance run many separate containers side by side on one operating system.
 
-Before containers, each app got its own EC2 instance. Each one had its own OS to patch and its own bill, even if the app used 10% of it. That is like giving every employee their own building. A container host is like an office building with many locked offices: everyone shares the building and the power, but each office is private.
+Before containers, each app got its own EC2 instance. Each one had its own OS to patch and its own bill, even if the app used 10% of it. That is like giving every employee their own building. A container instance is like an office building with many locked offices: everyone shares the building and the power, but each office is private.
 
 ![Containerized applications: apps A to F on Docker, on one host operating system, on the infrastructure](../images/05-docker-containers.png)
 
-*Source: [docker.com: What is a container?](https://www.docker.com/resources/what-container/). On an EC2 container host, "Infrastructure" is the EC2 instance (for example a t3.medium), and the host operating system is Amazon Linux 2023. The apps are your containers, such as two copies of my-web-api. The ECS agent is one more container in that row. It takes instructions from Amazon ECS and asks Docker to start and stop the others.*
+*Source: [docker.com: What is a container?](https://www.docker.com/resources/what-container/). On an EC2 container instance, "Infrastructure" is the EC2 instance (for example a t3.medium), and the host operating system is Amazon Linux 2023. The apps are your containers, such as two copies of my-web-api. The ECS agent is one more container in that row. It takes instructions from Amazon ECS and asks Docker to start and stop the others.*
 
 | What the containers share | What each container keeps to itself |
 |:---|:---|
@@ -191,7 +191,7 @@ Before containers, each app got its own EC2 instance. Each one had its own OS to
 
 Two copies of MyWebApi both listen on port 8080 inside their containers, but they cannot both take port 8080 on the instance. The task definition's *network mode* decides how ECS solves this. Port mapping works as in [port mapping in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/03_DockerRun/02_PortMapping.md).
 
-| Docker on one machine | ECS on an EC2 host | Use it when |
+| Docker on one host | ECS on an EC2 host | Use it when |
 |:---|:---|:---|
 | `docker run -p 8080:8080` | `bridge` mode with a fixed host port: only one copy fits per host | You run one copy per host |
 | `docker run -p 8080` (Docker picks a free port) | `bridge` mode with host port `0`: ECS picks a free port for each copy | Several copies share a host behind a load balancer |
@@ -201,9 +201,9 @@ On EC2, `bridge` is the default network mode for Linux. Fargate allows only `aws
 
 ---
 
-### 3. A cluster of container hosts
+### 3. A cluster of container instances
 
-A cluster is a named group of container hosts. ECS treats the group as one pool of CPU and memory and decides which host runs each container.
+A cluster is a named group of container instances. ECS treats the group as one pool of CPU and memory and decides which host runs each container.
 
 ![Amazon ECS in the middle: developers and operators on the left, compute options and other AWS services on the right, ECR feeding the images](../images/08-ecs-how-it-works.png)
 
@@ -234,7 +234,7 @@ Without an Auto Scaling group, a dead host stays dead and the cluster has less r
 
 ### 4. The ECS agent
 
-The ECS agent runs on each EC2 container host and acts as a bridge between the ECS service and the instance. It lets ECS start, stop, and monitor containers on that instance.
+The ECS agent runs on each EC2 container instance and acts as a bridge between the ECS service and the instance. It lets ECS start, stop, and monitor containers on that instance.
 
 ECS itself runs in AWS's own systems, not on your instance. The agent is like a site supervisor: head office (ECS) sends instructions, and the supervisor carries them out on site and reports back. The agent is open source and itself runs as a Docker container named `ecs-agent`, started at boot by a Linux service called `ecs`.
 
@@ -341,7 +341,7 @@ Replacing instances is safer than patching them in place.
 
 On Fargate, AWS runs the hosts, and you set CPU and memory per task instead ([Lesson 7](07-intro-to-fargate.md#ec2-versus-fargate)).
 
-| | ECS on EC2 container hosts | ECS on Fargate |
+| | ECS on EC2 container instances | ECS on Fargate |
 |:---|:---|:---|
 | ECS agent | You make sure it runs on every instance | AWS runs it; you never see it |
 | Operating system patches | You, by replacing instances | AWS |
@@ -360,7 +360,7 @@ On Fargate, AWS runs the hosts, and you set CPU and memory per task instead ([Le
 | "ECS replaces a dead EC2 instance." | ECS moves the containers. The Auto Scaling group replaces the instance. |
 | "Containers on one host each have their own operating system." | They share one operating system and one kernel. Each container only has its own files and processes. |
 | "If I forget the cluster name, the instance joins no cluster." | The agent joins the cluster named `default`. If that cluster does not exist, registration fails. |
-| "AWS patches my EC2 container hosts because ECS manages them." | ECS manages the containers, not the instances. You patch the instances, or use Fargate. |
+| "AWS patches my EC2 container instances because ECS manages them." | ECS manages the containers, not the instances. You patch the instances, or use Fargate. |
 
 ---
 
@@ -379,7 +379,7 @@ Set the host port to `0` in the task definition. ECS then picks a different free
 </details>
 
 <details>
-<summary>3. A container host crashes. What does ECS do, and what does the Auto Scaling group do?</summary>
+<summary>3. A container instance crashes. What does ECS do, and what does the Auto Scaling group do?</summary>
 
 ECS starts the lost containers on the other hosts, if they have room. The Auto Scaling group launches a new instance to replace the failed one.
 </details>

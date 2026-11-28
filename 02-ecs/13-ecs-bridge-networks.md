@@ -14,7 +14,7 @@
 |:---|:---|
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
-| [1. How the bridge connects a host to its containers](#1-how-the-bridge-connects-a-host-to-its-containers) | The host's network card, the bridge, and the container's private address |
+| [1. How the bridge connects a host to its containers](#1-how-the-bridge-connects-a-host-to-its-containers) | The host's ENI, the bridge, and the container's private address |
 | [2. Static port mapping and its two limits](#2-static-port-mapping-and-its-two-limits) | One copy per host port, and one security group for every container |
 | [3. Dynamic port mapping](#3-dynamic-port-mapping) | Host port 0, the ephemeral range, and how a load balancer finds each copy |
 | [4. The NAT gateway: how hosts reach AWS services](#4-the-nat-gateway-how-hosts-reach-aws-services) | What the ECS agent and the containers must reach, and how |
@@ -31,11 +31,11 @@
 
 #### How bridge mode reaches a container
 
-1. A request arrives at the host's network card, its elastic network interface (ENI), on a host port.
+1. A request arrives at the host's elastic network interface (ENI), on a host port.
 2. A port mapping rule on the host sends it across Docker's bridge network to the matching container.
 3. The container receives it on its own container port, such as 80.
 
-`bridge` mode works only for tasks on EC2 container hosts. Fargate supports only `awsvpc` mode.
+`bridge` mode works only for tasks on EC2 container instances. Fargate supports only `awsvpc` mode.
 
 #### Static versus dynamic port mapping
 
@@ -85,7 +85,7 @@ Hosts in a private subnet reach these public AWS endpoints through a NAT gateway
 #### Key takeaways
 
 - **A teammate's second copy of a task will not start on a busy host:** The task uses a static host port, and a host has only one of each port. Set the host port to 0 and put a load balancer in front.
-- **A security reviewer wants different firewall rules for two containers on one host:** `bridge` mode cannot do that, because both share the host's security group. Use `awsvpc` mode.
+- **A security reviewer wants different security group rules for two containers on one host:** `bridge` mode cannot do that, because both share the host's security group. Use `awsvpc` mode.
 - **New hosts start but never join the cluster:** The ECS agent cannot reach Amazon ECS. Check the private subnet's route to the NAT gateway, or the VPC endpoints.
 
 ---
@@ -97,8 +97,8 @@ Hosts in a private subnet reach these public AWS endpoints through a NAT gateway
 | Network mode | A task definition setting that says how its containers connect to the network: `bridge`, `awsvpc`, `host`, or `none`. |
 | `bridge` mode | Docker gives each container a private address inside the host. Traffic reaches it through a port on the host. EC2 hosts only. |
 | `awsvpc` mode | Each task gets its own ENI, with its own VPC IP address and security group. Required on Fargate. |
-| Elastic network interface (ENI) | A virtual network card in Amazon EC2. It holds an instance's private IP address, and security groups attach to it. |
-| Docker bridge (`docker0`) | A virtual network switch that Docker creates inside the host. Containers plug into it, and it connects them to the host's ENI. |
+| Elastic network interface (ENI) | A VPC component that an EC2 instance uses to send and receive traffic. It holds the instance's private IP address, and security groups attach to it. |
+| Docker bridge (`docker0`) | A software bridge (a Linux bridge) that Docker creates inside the host. Containers connect to it, and it links them to the host's ENI. |
 | Port mapping | A rule that sends traffic from a host port to a container port. ECS writes it in the task definition as `hostPort` and `containerPort`. |
 | Static port mapping | You choose the host port yourself, such as 80. |
 | Dynamic port mapping | You set the host port to 0 or leave it out, and Docker picks a free one. |
@@ -108,16 +108,16 @@ Hosts in a private subnet reach these public AWS endpoints through a NAT gateway
 | Application Load Balancer (ALB) | A load balancer from Elastic Load Balancing (ELB). It spreads web requests across many targets. |
 | Target group | The list of places an ALB sends traffic to. In `bridge` mode, each entry is an EC2 instance plus a port. |
 | ECS service | An ECS setting that keeps a chosen number of tasks running. It also registers them with a load balancer. A later lesson covers services. |
-| NAT gateway | A VPC piece in a public subnet. It lets hosts in private subnets start connections out to the internet, but nothing can start a connection in. |
+| NAT gateway | A VPC component in a public subnet. It lets hosts in private subnets start connections out to the internet, but nothing can start a connection in. |
 | VPC endpoint | A private link from your VPC to an AWS service, so traffic does not use the internet. |
 
 ---
 
 ### 1. How the bridge connects a host to its containers
 
-Imagine you run the `WebServers` nginx task from [Lesson 11](11-launch-web-server-as-a-task.md) on a container host. Each host runs one copy on port 80. Traffic grows, and you want three copies on each host, behind one load balancer. That goal needs four things:
+Imagine you run the `WebServers` nginx task from [Lesson 11](11-launch-web-server-as-a-task.md) on a container instance. Each host runs one copy on port 80. Traffic grows, and you want three copies on each host, behind one load balancer. That goal needs four things:
 
-- A path from the host's network card into each container: the **bridge**.
+- A path from the host's ENI into each container: the **bridge**.
 - A different host port for each copy: **dynamic port mapping**.
 - A load balancer that knows every copy's port: ECS keeps it up to date.
 - A way out to AWS for the host: the **NAT gateway**.
@@ -135,7 +135,7 @@ This section covers the first one. [Lesson 11](11-launch-web-server-as-a-task.md
 
 Think of an office building with one street address. The reception desk (the ENI) takes every visitor. The internal phone list (the port mapping) says which room (container) each visitor goes to.
 
-**Important:** A container's `172.17.x.x` address exists only inside its host. Other machines in the VPC cannot use it. They must use the host's IP address and the host port.
+**Important:** A container's `172.17.x.x` address exists only inside its host. Other instances in the VPC cannot use it. They must use the host's IP address and the host port.
 
 #### Let's follow what happens
 
@@ -174,7 +174,7 @@ You could give each copy its own fixed host port, such as 8080 and 8081. That ne
 
 #### Limit 2: one security group for every container on the host
 
-A security group is the firewall on an ENI. In `bridge` mode, the only ENI is the host's. So every container on the host shares the same rules.
+A security group is a set of traffic rules attached to an ENI. In `bridge` mode, the only ENI is the host's. So every container on the host shares the same rules.
 
 For example, one host runs a public web container and an internal admin container. You want the web container open to everyone and the admin container open only to your office. In `bridge` mode you cannot: a rule that opens one opens both.
 
@@ -200,7 +200,7 @@ You set the host port to `0`, or leave it out. Only the container port stays.
 ]
 ```
 
-This is like `docker run -p 80 nginx` on your own machine, where Docker picks the host port ([port mapping in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/03_DockerRun/02_PortMapping.md)).
+This is like `docker run -p 80 nginx` on your own computer, where Docker picks the host port ([port mapping in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/03_DockerRun/02_PortMapping.md)).
 
 In the console, you open the task definition, choose **Create new revision**, and clear the **Host port** box.
 
@@ -246,7 +246,7 @@ Three copies of `WebServers` run on one host, `10.0.2.32`. Docker gave them host
 ```mermaid
 flowchart LR
     B["Browser"] --> ALB["Application Load Balancer<br/>(ELB, public subnets)"]
-    subgraph HOST["EC2 container host 10.0.2.32, private subnet"]
+    subgraph HOST["EC2 container instance 10.0.2.32, private subnet"]
         P1["Host port 32768"] --> C1["Container 1<br/>port 80"]
         P2["Host port 32769"] --> C2["Container 2<br/>port 80"]
         P3["Host port 32770"] --> C3["Container 3<br/>port 80"]
@@ -319,7 +319,7 @@ aws ecs describe-tasks --region us-west-2 --cluster ECSDemo `
 
 ### 4. The NAT gateway: how hosts reach AWS services
 
-The NAT gateway's job is to let hosts in private subnets start connections out to the internet. [Lesson 9](09-configure-vpc-and-networking.md#2-why-the-container-hosts-need-a-way-out) built it, and [How traffic moves in a VPC](09a-vpc-traffic-flows.md#6-outbound-from-a-private-subnet-the-nat-gateway) follows every hop. This section lists what actually uses it.
+The NAT gateway's job is to let hosts in private subnets start connections out to the internet. [Lesson 9](09-configure-vpc-and-networking.md#2-why-the-container-instances-need-a-way-out) built it, and [How traffic moves in a VPC](09a-vpc-traffic-flows.md#6-outbound-from-a-private-subnet-the-nat-gateway) follows every hop. This section lists what actually uses it.
 
 ![NAT gateway: Amazon ECR, Amazon ECS, and DynamoDB sit outside the VPC; inside the VPC, a NAT gateway sits in a public subnet and an EC2 instance with a container sits in a private subnet](../images/13-nat-gateway.png)
 
@@ -364,7 +364,7 @@ A VPC endpoint is a private link to one AWS service. [Lesson 9](09-configure-vpc
 | "The EC2 host load balances traffic across the containers." | The host only follows port mapping rules. An Application Load Balancer spreads the requests. |
 | "Dynamic port mapping lets each container have its own security group." | All containers still share the host's security group. Only `awsvpc` mode gives each task its own. |
 | "A security group rule for port 80 is enough for dynamic ports." | The host ports are high, random numbers. Allow the ephemeral range from the load balancer's security group. |
-| "Other machines can call a container on its `172.17.x.x` address." | That address exists only inside the host. Use the host's IP address and host port. |
+| "Other instances can call a container on its `172.17.x.x` address." | That address exists only inside the host. Use the host's IP address and host port. |
 | "`bridge` mode works on Fargate if I ask for it." | Fargate supports only `awsvpc` mode. |
 
 ---
@@ -384,7 +384,7 @@ An ECS service registers each copy in the load balancer's target group as "insta
 </details>
 
 <details>
-<summary>3. A host runs a public web container and a private admin container in <code>bridge</code> mode. Can you give them different firewall rules?</summary>
+<summary>3. A host runs a public web container and a private admin container in <code>bridge</code> mode. Can you give them different security group rules?</summary>
 
 No. Both containers sit behind the host's one ENI and share its security group. Use `awsvpc` mode to give each task its own ENI and security group.
 </details>
@@ -428,7 +428,7 @@ You should be able to explain these without looking:
 
 These tasks need the `ECSDemo` cluster from [Lesson 10](10-create-an-ecs-cluster.md), in `us-west-2`. They also need the `WebServers` task definition and the `TestEC2` test instance from [Lesson 11](11-launch-web-server-as-a-task.md).
 
-- [ ] **Look inside a host.** Connect to a container host with Session Manager or SSH from `TestEC2`. Run `cat /proc/sys/net/ipv4/ip_local_port_range` and note the range.
+- [ ] **Look inside a host.** Connect to a container instance with Session Manager or SSH from `TestEC2`. Run `cat /proc/sys/net/ipv4/ip_local_port_range` and note the range.
 - [ ] **Create the dynamic revision.** Register `webservers-dynamic.json` as in section 3. In **Task definitions**, compare the port mappings of the old and new revisions.
 - [ ] **Run three copies** with the `run-task` command from section 3.
 
@@ -437,7 +437,7 @@ These tasks need the `ECSDemo` cluster from [Lesson 10](10-create-an-ecs-cluster
 - [ ] **Reach one copy directly.** Allow the ephemeral range from `TestServerSG` on `ECSDemoSG`, then `curl` a host on one of the ports.
 
   ```powershell
-  # Let TestEC2 reach the dynamic ports on the container hosts
+  # Let TestEC2 reach the dynamic ports on the container instances
   #   --group-id     : ECSDemoSG, the hosts' security group
   #   --port         : the whole ephemeral range
   #   --source-group : TestServerSG, so only the test instance may connect

@@ -175,7 +175,7 @@ EC2 is like renting an apartment: you pay rent whether you are there or not, and
 
 1. **You** (or the ECS service) ask ECS to run one task from the MyWebApi task definition, with 0.5 vCPU and 1 GB.
 2. **AWS Fargate** finds a fresh computer of that size in AWS's own fleet. You never see it.
-3. **Fargate** connects the task to your subnet with its own network card and private IP address (`awsvpc` mode).
+3. **Fargate** connects the task to your subnet with its own elastic network interface (ENI) and private IP address (`awsvpc` mode).
 4. **Fargate** pulls `my-web-api` from Amazon ECR. Billing starts now.
 5. **Fargate** starts the container, and ECS marks the task `RUNNING`.
 6. **When the task stops,** Fargate throws the computer away, together with its scratch disk. Billing stops.
@@ -213,7 +213,7 @@ Larger sizes (8 vCPU and up) exist for Linux tasks only. Windows tasks need at l
 
 | Topic | On Fargate |
 |:---|:---|
-| Network | Each task gets its own network card and private IP address in your VPC (`awsvpc` mode, required). |
+| Network | Each task gets its own elastic network interface (ENI) and private IP address in your VPC (`awsvpc` mode, required). |
 | Disk | 20 GiB of scratch disk per task, wiped when the task stops. You can raise it to 200 GiB and pay for the extra. |
 | Isolation | Each task runs in its own sealed-off space with its own kernel, so one task cannot see another. |
 | Not supported | GPUs, *privileged* containers (full control of the server), SSH to the server, and custom AMIs. |
@@ -293,7 +293,7 @@ sequenceDiagram
 5. **ECS** waits for the container's `stopTimeout`. If the container is still running after that, ECS sends `SIGKILL`, which ends it at once.
 6. **The ECS service** sees one task missing and starts a replacement on Fargate Spot, retrying until capacity is free.
 
-The stopped task shows the stop code `SpotInterruption`. The container's `stopTimeout` decides how long ECS waits after `SIGTERM` before `SIGKILL`: 30 seconds by default, 120 at most. [How `docker stop` uses SIGTERM in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_08_DockerCommand.md) shows the same signal on one machine.
+The stopped task shows the stop code `SpotInterruption`. The container's `stopTimeout` decides how long ECS waits after `SIGTERM` before `SIGKILL`: 30 seconds by default, 120 at most. [How `docker stop` uses SIGTERM in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_08_DockerCommand.md) shows the same signal on one instance.
 
 The replacement task goes back to Fargate Spot. When Spot capacity runs short, ECS keeps retrying and never swaps in regular Fargate ([Fargate Spot termination notices](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html)). A single-task service stays down until capacity returns, which is why a `base` on regular `FARGATE` (section 5) matters.
 
@@ -395,7 +395,7 @@ The first 2 go to `FARGATE`. The other 8 are split 1:3, so about 2 more go to `F
 <details>
 <summary>4. A teammate says, "We should use Fargate instead of ECS." What is wrong with that sentence?</summary>
 
-ECS decides which tasks run and how many. Fargate supplies the machines those tasks run on. The team uses ECS with Fargate, not one instead of the other.
+ECS decides which tasks run and how many. Fargate supplies the compute capacity those tasks run on. The team uses ECS with Fargate, not one instead of the other.
 </details>
 
 You should be able to explain these without looking:

@@ -15,7 +15,7 @@
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
 | [1. Name the cluster and choose its compute](#1-name-the-cluster-and-choose-its-compute) | Cluster name, and EC2 versus Fargate capacity |
-| [2. Set up the container hosts](#2-set-up-the-container-hosts) | Auto Scaling group, On-Demand or Spot, AMI, size, role, capacity |
+| [2. Set up the container instances](#2-set-up-the-container-instances) | Auto Scaling group, On-Demand or Spot, AMI, size, role, capacity |
 | [3. Place the hosts in the network](#3-place-the-hosts-in-the-network) | VPC, private subnets, security group, public IP |
 | [4. Create, and check the result](#4-create-and-check-the-result) | What AWS builds, how to check it, and the CLI version |
 | [Common mix-ups](#common-mix-ups) | Wrong ideas beginners often have |
@@ -29,7 +29,7 @@
 
 #### What you create
 
-An ECS cluster named `ECSDemo` in Oregon (`us-west-2`), with two EC2 container hosts in the private subnets of the `ECSDemo` VPC from [Lesson 9](09-configure-vpc-and-networking.md). You choose **Create cluster** in the ECS console, fill in three groups of settings, and choose **Create**.
+An ECS cluster named `ECSDemo` in Oregon (`us-west-2`), with two EC2 container instances in the private subnets of the `ECSDemo` VPC from [Lesson 9](09-configure-vpc-and-networking.md). You choose **Create cluster** in the ECS console, fill in three groups of settings, and choose **Create**.
 
 #### The settings
 
@@ -77,7 +77,7 @@ AWS runs a CloudFormation stack that creates an EC2 launch template and an Auto 
 | Term | Plain meaning |
 |:---|:---|
 | ECS cluster | A named group in Amazon ECS that your containers run in. It is a logical group, not a server. |
-| Container host (container instance) | An EC2 instance that runs Docker and the ECS agent and is registered with a cluster. |
+| Container instance | An EC2 instance that runs Docker and the ECS agent and is registered with a cluster. |
 | Capacity provider | The source of compute a cluster uses: an Auto Scaling group, Fargate, or Fargate Spot. ECS places tasks on it; it does not run anything itself. |
 | Auto Scaling group (ASG) | An Amazon EC2 Auto Scaling feature that keeps between a minimum and a maximum number of instances running. If an instance fails, it starts a replacement. |
 | Launch template | A saved EC2 recipe: which disk image, instance size, role, key, disk, and security group to use. |
@@ -86,10 +86,10 @@ AWS runs a CloudFormation stack that creates an EC2 launch template and an Auto 
 | AMI | Amazon Machine Image: the disk image a new instance starts from. |
 | ECS-optimized AMI | An AMI from AWS with Docker and the ECS agent already installed. |
 | Instance type | The size of an EC2 instance, such as `t3.large` (2 vCPU, 8 GiB memory). |
-| IAM role | A set of AWS permissions that a machine, not a person, uses. Without the right role, the host is running but ECS refuses its calls. |
+| IAM role | A set of AWS permissions that an AWS service or EC2 instance, not a person, uses. Without the right role, the host is running but ECS refuses its calls. |
 | Key pair | A pair of keys for SSH: AWS keeps the public key, you keep the private key file. |
 | Root EBS volume | The main disk of an EC2 instance, stored in Amazon EBS (Elastic Block Store). |
-| Security group | A firewall attached to one resource, such as an EC2 instance. It has allow rules only: incoming traffic is blocked unless a rule allows it, and replies come back automatically. It cannot make a private host reachable from the internet. |
+| Security group | A set of rules attached to a resource's ENI, such as an EC2 instance's. It acts as a virtual firewall. It has allow rules only: incoming traffic is blocked unless a rule allows it, and replies come back automatically. It cannot make a private host reachable from the internet. |
 | Task | One running copy of your containers in ECS. A later lesson starts tasks. |
 | Service | An ECS setting that keeps a chosen number of tasks running. A later lesson covers services. |
 
@@ -97,7 +97,7 @@ AWS runs a CloudFormation stack that creates an EC2 launch template and an Auto 
 
 ### 1. Name the cluster and choose its compute
 
-An ECS cluster is a named group that holds your container hosts and tasks. You choose a name and say where the compute comes from.
+An ECS cluster is a named group that holds your container instances and tasks. You choose a name and say where the compute comes from.
 
 Imagine you have just built the `ECSDemo` network in [Lesson 9](09-configure-vpc-and-networking.md). Now you want two EC2 hosts in its private subnets, ready to run containers. The console's **Create cluster** page does this in three groups of settings. They are the cluster name and compute (this section), the hosts (section 2), and the network (section 3).
 
@@ -121,7 +121,7 @@ Lesson [7](07-intro-to-fargate.md) compares the two in depth.
 
 ---
 
-### 2. Set up the container hosts
+### 2. Set up the container instances
 
 The Auto Scaling group settings describe the hosts: how many, how big, which disk image, and which permissions. ECS writes them into a launch template, and the group starts hosts from it. It is like a staffing agency: you give a job description and a headcount, and it keeps that many workers on site.
 
@@ -160,7 +160,7 @@ The network settings decide where the hosts live and who may connect to them. Yo
 | Security group | **Create a new security group**, `ECSDemoSG` | **Anywhere** adds both `0.0.0.0/0` (IPv4) and `::/0` (IPv6). |
 | Auto-assign public IP | **Use subnet setting** | The private subnets give no public IP. **Turn on** would give one. |
 
-**Important:** A security group rule open to **Anywhere** does not make the hosts reachable from the internet. They sit in private subnets with no route in, so only machines inside the VPC can use those rules ([How traffic moves in a VPC](09a-vpc-traffic-flows.md#4-inbound-a-customer-opens-the-shop)).
+**Important:** A security group rule open to **Anywhere** does not make the hosts reachable from the internet. They sit in private subnets with no route in, so only instances inside the VPC can use those rules ([How traffic moves in a VPC](09a-vpc-traffic-flows.md#4-inbound-a-customer-opens-the-shop)).
 
 The HTTP rule is wide open for now, so you can test containers. A later lesson puts an Application Load Balancer in front and allows HTTP only from it. The SSH rule should allow only your own IP address in a real project.
 

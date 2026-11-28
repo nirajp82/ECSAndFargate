@@ -191,6 +191,26 @@ def check(path: Path):
             add("ERROR", "course-ref", f"Line {n}: mentions the course ('{m.group(0)}'). "
                 "State the fact plainly; write 'a later lesson' for pointers.")
 
+    # 11c. AWS terminology: name every AWS thing by its official AWS name (CLAUDE.md section 2b).
+    #      Prose and tables only; code blocks, the header line, and navigation tables are skipped.
+    aws_terms = [
+        ("ERROR", r"\bnetwork cards?\b", "elastic network interface (ENI)"),
+        ("ERROR", r"\bfirewall rules?\b", "security group rules (or network ACL rules)"),
+        ("WARN", r"(?<!virtual )\bfirewalls?\b(?! appliance)", "security group or network ACL; 'acts as a virtual firewall' is fine in a definition"),
+        ("WARN", r"\bprivate network\b", "VPC (a virtual network), or Docker's bridge network"),
+        ("WARN", r"\bVPC pieces?\b", "VPC component"),
+    ]
+    if not path.parent.name.startswith("01-"):   # Section 1 teaches generic, pre-AWS ideas (a container host, a machine)
+        aws_terms.append(("ERROR", r"(?<!called a )\bcontainer hosts?\b", "container instance"))
+        aws_terms.append(("WARN", r"(?<!Amazon )(?<!virtual )\bmachines?\b(?! Image)", "EC2 instance, container instance, or resource"))
+    for n, l in prose:
+        if l.startswith("**Course:**") or "Course index" in l or l.startswith("# "):
+            continue
+        for lvl, pat, use in aws_terms:
+            m = re.search(pat, l, re.I)
+            if m:
+                add(lvl, "aws-terms", f"Line {n}: '{m.group(0)}' is not the AWS name; use {use}.")
+
     # 12. Code fences: language set, no ASCII box art
     fence_open = False
     for n, l in enumerate(lines, 1):
@@ -216,8 +236,14 @@ def check(path: Path):
             if re.match(r"^(file:|[A-Za-z]:[\\/])", target):
                 add("ERROR", "links", f"Line {n}: local path link '{target}' breaks on GitHub.")
             elif not re.match(r"^(https?:|#|mailto:)", target):
-                if not (path.parent / target.split("#")[0]).exists():
+                file_part, _, anchor = target.partition("#")
+                linked = path.parent / file_part
+                if not linked.exists():
                     add("WARN", "links", f"Line {n}: linked file '{target}' does not exist (yet).")
+                elif anchor and linked.suffix == ".md":
+                    heads = {slug(h) for h in re.findall(r"^#{1,6} (.+)$", linked.read_text(encoding="utf-8"), re.M)}
+                    if anchor not in heads:
+                        add("ERROR", "links", f"Line {n}: '{target}' points to a heading that does not exist.")
 
     # 15. Practice section ends with cleanup
     pr = body.split("## My notes / practice", 1)

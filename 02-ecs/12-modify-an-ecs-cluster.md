@@ -27,12 +27,12 @@
 
 ### Revision summary
 
-**Why it matters:** Idle container hosts cost money all day. You can shrink a cluster to zero hosts and let ECS start hosts again only when tasks need them.
+**Why it matters:** Idle container instances cost money all day. You can shrink a cluster to zero hosts and let ECS start hosts again only when tasks need them.
 
 #### What you do
 
 1. In Amazon Elastic Container Service (ECS), you stop the two `WebServers` tasks on the `ECSDemo` cluster.
-2. In Amazon EC2 Auto Scaling, you set the cluster's Auto Scaling group to desired 0 and minimum 0. The group terminates both container hosts.
+2. In Amazon EC2 Auto Scaling, you set the cluster's Auto Scaling group to desired 0 and minimum 0. The group terminates both container instances.
 3. In Amazon EC2, you create version 2 of the cluster's launch template with instance type `t3.medium` instead of `t3.large`. You set the Auto Scaling group to use version 2.
 4. You run two tasks on the empty cluster. ECS asks the group for hosts, two `t3.medium` hosts start, and the tasks run on them after a few minutes.
 5. You stop all tasks again to clean up.
@@ -101,10 +101,10 @@ A launch template keeps every saved version, numbered 1, 2, 3. The Auto Scaling 
 
 | Term | Plain meaning |
 |:---|:---|
-| Auto Scaling group | A group of EC2 instances in Amazon EC2 Auto Scaling that keeps a chosen number of instances running. [Lesson 10](10-create-an-ecs-cluster.md#2-set-up-the-container-hosts) created one for the cluster. |
+| Auto Scaling group | A group of EC2 instances in Amazon EC2 Auto Scaling that keeps a chosen number of instances running. [Lesson 10](10-create-an-ecs-cluster.md#2-set-up-the-container-instances) created one for the cluster. |
 | Desired capacity | The number of instances the group should run now. The group starts or terminates instances to match it. |
 | Minimum and maximum capacity | The lowest and highest number of instances the group may run. |
-| Container host | An EC2 instance that runs Docker and the ECS agent and is registered with a cluster. ECS also calls it a *container instance*. |
+| Container instance | An EC2 instance that runs Docker and the ECS agent and is registered with a cluster. It is also called a container host. |
 | Capacity provider | The link between an ECS cluster and its source of compute, here the Auto Scaling group. |
 | Managed scaling | A capacity provider setting. When it is on, ECS changes the group's desired capacity to fit the tasks. |
 | Capacity provider strategy | The rule a task uses to pick a capacity provider. Each cluster has a default strategy. |
