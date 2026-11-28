@@ -12,7 +12,7 @@ These are my plain-English notes for each lesson. `CLAUDE.md` holds the rules fo
 |:---:|:---|:---:|
 | 1 | Introduction | In progress |
 | 2 | ECS | In progress |
-| 3 | Introduction to EKS | Not started |
+| 3 | Introduction to EKS | In progress |
 
 (The section names are placeholders until the full Udemy curriculum is pasted in.)
 
@@ -53,7 +53,7 @@ Quick refresher for the whole section: [Section 2 refresher](02-ecs/README.md)
 
 | # | Lesson | Notes | Status |
 |:---:|:---|:---|:---:|
-| 21 | What is EKS? | | |
+| 21 | What is EKS? | [21-what-is-eks.md](03-introduction-to-eks/21-what-is-eks.md) | Done |
 | 22 | Install the AWS CLI | | |
 | 23 | EKS Basics | | |
 | 24 | Install kubectl and eksctl | | |
