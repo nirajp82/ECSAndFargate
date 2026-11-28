@@ -156,30 +156,9 @@ An orchestrator works like a restaurant's head waiter. Guests (containers) arriv
 
 ECS on EC2 means ECS places your containers on EC2 instances that you own, grouped into a cluster. ECS itself runs in AWS's systems, and an agent on each instance carries out its instructions.
 
-```mermaid
-flowchart LR
-    subgraph ACCOUNT["Your AWS account, region us-east-1"]
-        ECR["Amazon ECR<br/>image my-web-api"]
-        CP["Amazon ECS<br/>(AWS runs this part)"]
-        subgraph VPC["Your VPC (your private network in AWS)"]
-            subgraph ASG["Auto Scaling group (EC2)"]
-                A["Container instance A<br/>OS + Docker + ECS agent<br/>2 copies"]
-                B["Container instance B<br/>OS + Docker + ECS agent<br/>2 copies"]
-                C["Container instance C<br/>OS + Docker + ECS agent<br/>2 copies"]
-            end
-        end
-    end
-    CP -->|"start a copy here"| A
-    CP --> B
-    CP --> C
-    A -->|"pull image"| ECR
-    B --> ECR
-    C --> ECR
-    classDef aws fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    classDef host fill:#1a7f37,stroke:#3fb950,color:#ffffff
-    class ECR,CP aws
-    class A,B,C host
-```
+![Amazon ECS layers: tools you use at the top, the ECS scheduler in the middle, and EC2 instances, Fargate, or on-premises servers at the bottom](../images/06-ecs-layers.png)
+
+*Source: [Amazon ECS Developer Guide: What is Amazon ECS?](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html). You give orders through the console, CLI, or code (top). The ECS scheduler, which AWS runs, decides where each container goes (middle). With ECS on EC2, the containers run on EC2 instances in your VPC, usually in an Auto Scaling group (bottom). Each instance pulls the image from Amazon ECR.*
 
 Each EC2 instance in the cluster needs three things. They are an operating system (such as Amazon Linux 2023), a container runtime (such as Docker), and the ECS container agent. The agent registers the instance with the cluster, reports its free CPU and memory, and starts or stops containers when ECS asks. The [Amazon ECS-optimized AMI](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-optimized_AMI.html) has all three ready.
 

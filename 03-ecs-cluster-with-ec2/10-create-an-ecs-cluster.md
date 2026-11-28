@@ -109,20 +109,6 @@ An ECS cluster is a named group that holds your container hosts and tasks. You c
 
 A cluster can hold EC2 capacity and Fargate capacity at the same time. Each service or task still picks one. A capacity provider strategy cannot mix an Auto Scaling group with Fargate, so one service never spans both.
 
-```mermaid
-flowchart LR
-    subgraph CL["ECS cluster ECSDemo"]
-        ASG["Capacity provider:<br/>Auto Scaling group<br/>(EC2 hosts you manage)"]
-        FG["Capacity providers:<br/>FARGATE, FARGATE_SPOT<br/>(AWS manages servers)"]
-    end
-    S1["Service A"] -->|"runs only on"| ASG
-    S2["Service B"] -->|"runs only on"| FG
-    classDef ec2 fill:#b35900,stroke:#ec7211,color:#ffffff
-    classDef far fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    class ASG ec2
-    class FG far
-```
-
 | | EC2 capacity (this lesson) | Fargate capacity |
 |:---|:---|:---|
 | Who runs the servers | You, in an Auto Scaling group | AWS |

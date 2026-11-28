@@ -28,24 +28,7 @@
 
 ### Revision summary
 
-```mermaid
-flowchart LR
-    subgraph ORCH["Orchestrator: decides what runs and how many copies"]
-        direction TB
-        ECS["Amazon ECS<br/>AWS's own orchestrator"]
-        EKS["Amazon EKS<br/>Kubernetes, run by AWS"]
-    end
-    subgraph COMPUTE["Computers: where the containers run"]
-        direction TB
-        EC2["EC2 servers<br/>you look after them"]
-        FG["AWS Fargate<br/>AWS looks after them"]
-    end
-    ORCH -->|"either orchestrator can use<br/>either kind of computer"| COMPUTE
-    classDef grey fill:#3d444d,stroke:#8b949e,color:#ffffff
-    classDef blue fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    class ECS,EKS,EC2 grey
-    class FG blue
-```
+There are two separate choices. The *orchestrator* decides what runs and how many copies: Amazon ECS or Amazon EKS. The *computers* are where the containers run: EC2 servers that you look after, or AWS Fargate, where AWS looks after them. Either orchestrator can use either kind of computer.
 
 **Why it matters:** With ECS on EC2, your team must choose, update, and add servers. With Fargate, AWS does all of that, and you only say how much CPU and memory each copy of your app needs.
 

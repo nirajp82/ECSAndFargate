@@ -112,38 +112,18 @@ A VPC is like an office building. Public subnets are the reception area, open to
 
 #### What lives where
 
-```mermaid
-flowchart LR
-    USERS["Users on the internet"]
-    subgraph REGION["AWS region: Oregon (us-west-2)"]
-        subgraph VPC["VPC ECSDemo: 10.0.0.0/16"]
-            IGW["Internet gateway<br/>ECSDemoIGW"]
-            subgraph AZ1["Availability Zone 1"]
-                PUB1["PublicSubnet1<br/>10.0.0.0/24<br/>load balancer + NAT gateway"]
-                PRI1["PrivateSubnet1<br/>10.0.2.0/24<br/>EC2 container hosts"]
-            end
-            subgraph AZ2["Availability Zone 2"]
-                PUB2["PublicSubnet2<br/>10.0.1.0/24<br/>load balancer"]
-                PRI2["PrivateSubnet2<br/>10.0.3.0/24<br/>EC2 container hosts"]
-            end
-        end
-        ECS["Amazon ECS and Amazon ECR<br/>(public AWS addresses)"]
-    end
-    USERS <--> IGW
-    IGW <--> PUB1
-    IGW <--> PUB2
-    PRI1 -- "outbound only, via NAT gateway" --> PUB1
-    PRI2 -- "outbound only, via NAT gateway" --> PUB1
-    IGW -->|"out to public AWS endpoints"| ECS
-    classDef pub fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    classDef pri fill:#3d444d,stroke:#8b949e,color:#ffffff
-    classDef aws fill:#8957e5,stroke:#bc8cff,color:#ffffff
-    class PUB1,PUB2 pub
-    class PRI1,PRI2 pri
-    class ECS,IGW aws
-```
+![A VPC across two Availability Zones: public subnets with NAT gateways and a load balancer, private subnets with servers in an Auto Scaling group](../images/09-vpc-private-subnets-nat.png)
 
-<!-- IMAGE: Architecture diagram of the ECS EC2 lab: VPC, two AZs, public and private subnets, ALB, Auto Scaling group, NAT gateway -> images/09-ecs-ec2-lab-architecture.png -->
+*Source: [Amazon VPC User Guide: Example VPC with servers in private subnets and NAT](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-example-private-subnets-nat.html). The `ECSDemo` VPC has the same layout, with two differences. It has only one NAT gateway, in PublicSubnet1, which both private subnets use. It also has no S3 gateway endpoint. The icons along the top are other AWS services and are not part of this VPC.*
+
+| Subnet | Address range | Availability Zone | What runs there |
+|:---|:---|:---|:---|
+| PublicSubnet1 | `10.0.0.0/24` | AZ 1 | Load balancer and the NAT gateway |
+| PublicSubnet2 | `10.0.1.0/24` | AZ 2 | Load balancer |
+| PrivateSubnet1 | `10.0.2.0/24` | AZ 1 | EC2 container hosts |
+| PrivateSubnet2 | `10.0.3.0/24` | AZ 2 | EC2 container hosts |
+
+Users on the internet reach the load balancer through the internet gateway `ECSDemoIGW`. The container hosts in the private subnets reach Amazon ECS and Amazon ECR only outbound, through the NAT gateway.
 
 | What goes there | Which subnets | Why there |
 |:---|:---|:---|

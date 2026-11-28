@@ -166,29 +166,9 @@ An EC2 container host is an ordinary EC2 instance that also runs a container run
 
 Before containers, each app got its own EC2 instance. Each one had its own OS to patch and its own bill, even if the app used 10% of it. That is like giving every employee their own building. A container host is like an office building with many locked offices: everyone shares the building and the power, but each office is private.
 
-```mermaid
-flowchart TB
-    ECS["Amazon ECS<br/>AWS service, outside the instance"]
-    subgraph HOST["One EC2 instance: t3.medium in us-east-1"]
-        subgraph OS["Operating system: Amazon Linux 2023, one kernel shared by every container"]
-            direction TB
-            AG["ECS agent<br/>itself runs as a container"]
-            RT["Container runtime: Docker"]
-            C1["Container: my-web-api copy 1"]
-            C2["Container: my-web-api copy 2"]
-            AG -->|"Asks Docker to start<br/>and stop containers"| RT
-            RT -->|"Runs"| C1
-            RT -->|"Runs"| C2
-        end
-    end
-    ECS <-->|"Instructions in,<br/>status reports out"| AG
-    classDef aws fill:#8c4f00,stroke:#ff9900,color:#ffffff
-    classDef base fill:#3d444d,stroke:#8b949e,color:#ffffff
-    classDef ctr fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    class ECS aws
-    class RT,AG base
-    class C1,C2 ctr
-```
+![Containerized applications: apps A to F on Docker, on one host operating system, on the infrastructure](../images/05-docker-containers.png)
+
+*Source: [docker.com: What is a container?](https://www.docker.com/resources/what-container/). On an EC2 container host, "Infrastructure" is the EC2 instance (for example a t3.medium), and the host operating system is Amazon Linux 2023. The apps are your containers, such as two copies of my-web-api. The ECS agent is one more container in that row. It takes instructions from Amazon ECS and asks Docker to start and stop the others.*
 
 | What the containers share | What each container keeps to itself |
 |:---|:---|

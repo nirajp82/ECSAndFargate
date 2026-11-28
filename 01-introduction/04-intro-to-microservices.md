@@ -137,16 +137,9 @@ A microservice is a small, separate program that does one job, such as customer 
 
 Think of a restaurant kitchen. One cook does grills, another salads, another desserts, and they pass orders on the same ticket format. If the dessert cook is off sick, you can still order a steak.
 
-```mermaid
-flowchart LR
-    AGENT["Support agent's browser"] --> WEB["Web interface service"]
-    WEB -->|"API call"| CRM["CRM service"]
-    WEB -->|"API call"| REP["Reporting service"]
-    CRM --> CRMDB[("Customer data")]
-    REP --> REPDB[("Report data")]
-    classDef svc fill:#1a7f37,stroke:#3fb950,color:#ffffff
-    class WEB,CRM,REP svc
-```
+![A monolith with users, threads, and posts in one Node.js API service, split into three separate microservices](../images/04-monolith-vs-microservices.png)
+
+*Source: [aws.amazon.com/microservices](https://aws.amazon.com/microservices/). On the left, one program holds every feature. On the right, each feature is its own service. A CRM application splits the same way, into a web interface, a CRM service, and a reporting service. They talk to each other through API calls.*
 
 Each service keeps its own data. Section 4 explains why.
 

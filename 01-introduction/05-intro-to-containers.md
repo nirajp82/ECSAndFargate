@@ -186,35 +186,9 @@ Because there is no kernel inside, a container starts in seconds: there is no op
 
 A virtual machine is a complete computer simulated in software, with its own operating system and kernel. Containers skip that layer and share the host's kernel. [Docker versus VMs in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_01_DockerOverview.md) has the full comparison.
 
-```mermaid
-flowchart LR
-    subgraph VMS["On VMs: four full operating systems"]
-        direction TB
-        V1["App 1 + Full OS"]
-        V2["App 2 + Full OS"]
-        V3["App 3 + Full OS"]
-        V4["App 4 + Full OS"]
-        HV["Hypervisor<br/>(VMware ESXi or Hyper-V)"]
-        V1 & V2 & V3 & V4 -->|"each runs on"| HV
-    end
-    subgraph CTS["In containers: one shared kernel"]
-        subgraph OS["One operating system and kernel, shared by all four apps"]
-            direction TB
-            ENG["Container engine (Docker)"]
-            C1["App 1"]
-            C2["App 2"]
-            C3["App 3"]
-            C4["App 4"]
-            ENG -->|"starts and manages"| C1 & C2 & C3 & C4
-        end
-    end
-    classDef os fill:#cf222e,stroke:#ff7b72,color:#ffffff
-    classDef ct fill:#1a7f37,stroke:#3fb950,color:#ffffff
-    classDef base fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    class V1,V2,V3,V4 os
-    class C1,C2,C3,C4 ct
-    class HV,ENG base
-```
+![Containers: apps A to F on Docker, on one host operating system](../images/05-docker-containers.png) ![Virtual machines: apps A to C, each with its own guest operating system, on a hypervisor](../images/05-docker-virtual-machines.png)
+
+*Source: [docker.com: What is a container?](https://www.docker.com/resources/what-container/). On the left, six containers share one host operating system. On the right, every virtual machine carries its own full guest operating system. The hypervisor is the software that runs virtual machines, such as VMware ESXi or Hyper-V.*
 
 Four VMs spend four operating systems' worth of memory, CPU, and disk before any app runs. Four containers share one kernel and add only their own files.
 
@@ -276,22 +250,9 @@ An image is like a cake mould, and a container is a cake made from it. You make 
 
 On AWS, each general piece has an AWS service behind it. Amazon ECR is the registry, EC2 instances or Fargate are the container hosts, and Amazon ECS decides which containers run where.
 
-```mermaid
-flowchart LR
-    subgraph LAPTOP["Your laptop"]
-        CODE["Source code + Dockerfile"] --> IMG["Image built by Docker"]
-    end
-    subgraph AWS["AWS account, one region"]
-        ECR["Amazon ECR<br/>registry"]
-        subgraph VPC["Your VPC"]
-            HOST["Container host<br/>EC2 instance or Fargate"]
-        end
-        ECS["Amazon ECS<br/>decides what runs where"]
-    end
-    IMG -->|"docker push"| ECR
-    ECS -->|"tells host to run"| HOST
-    HOST -->|"pulls image"| ECR
-```
+![You write code and package it as a Docker image, Amazon ECR stores it, and Amazon ECS, Amazon EKS, or your own servers pull it and run containers](../images/08-ecr-how-it-works.png)
+
+*Source: [aws.amazon.com/ecr](https://aws.amazon.com/ecr/). You build the image on your laptop and push it to Amazon ECR with `docker push`. Amazon ECS then tells a container host in your VPC to run it. The host is an EC2 instance or Fargate, and it pulls the image from ECR.*
 
 | | ECS on EC2 | ECS on Fargate |
 |:---|:---|:---|
