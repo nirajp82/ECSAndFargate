@@ -45,3 +45,4 @@ Quick refresher for the whole section: [Section 2 refresher](02-ecs/README.md)
 | 12 | Demo: Modify an ECS Cluster | [12-modify-an-ecs-cluster.md](02-ecs/12-modify-an-ecs-cluster.md) | Done |
 | 13 | ECS Bridge Networks | [13-ecs-bridge-networks.md](02-ecs/13-ecs-bridge-networks.md) | Done |
 | 14 | ECS AWSVPC Networks | [14-ecs-awsvpc-networks.md](02-ecs/14-ecs-awsvpc-networks.md) | Done |
+| 15 | ECS Tasks and Services | [15-ecs-tasks-and-services.md](02-ecs/15-ecs-tasks-and-services.md) | Done |

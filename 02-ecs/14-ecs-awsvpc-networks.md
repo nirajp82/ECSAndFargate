@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 13: ECS Bridge Networks](13-ecs-bridge-networks.md) | [Course index](../README.md) | Lesson 15 (notes not written yet) |
+| [← Lesson 13: ECS Bridge Networks](13-ecs-bridge-networks.md) | [Course index](../README.md) | [Lesson 15: ECS Tasks and Services →](15-ecs-tasks-and-services.md) |
 
 ---
 
@@ -515,4 +515,4 @@ These tasks need the `ECSDemo` cluster from [Lesson 10](10-create-an-ecs-cluster
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 13: ECS Bridge Networks](13-ecs-bridge-networks.md) | [Course index](../README.md) | Lesson 15 (notes not written yet) |
+| [← Lesson 13: ECS Bridge Networks](13-ecs-bridge-networks.md) | [Course index](../README.md) | [Lesson 15: ECS Tasks and Services →](15-ecs-tasks-and-services.md) |
