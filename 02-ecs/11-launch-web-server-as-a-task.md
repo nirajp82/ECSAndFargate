@@ -137,6 +137,8 @@ The container hosts are the EC2 instances that run your containers. Before you r
 
 A task definition is a recipe for a task. It says which container image to run, how much CPU and memory to reserve, and which ports to open. It is like a recipe card. Writing the card cooks nothing; running a task cooks one meal from it.
 
+**Important:** A task definition and a task are easy to mix up. The task definition (`WebServers:1`) is the saved recipe, and it runs nothing. A task is one running copy started from it, with real containers on a host. One task definition can start many tasks.
+
 #### Steps in the console
 
 1. In the ECS console, you choose **Task definitions**, then **Create new task definition**.
@@ -298,15 +300,15 @@ flowchart LR
             T["TestEC2<br/>t2.micro, public IP<br/>you run curl here"]
         end
         subgraph PRIV1["PrivateSubnet1"]
-            H1["Container host 1<br/>private IP 10.0.3.25, port 80"] --> C1["nginx container<br/>port 80"]
+            H1["Container host 1<br/>private IP 10.0.2.25, port 80"] --> C1["nginx container<br/>port 80"]
         end
         subgraph PRIV2["PrivateSubnet2"]
-            H2["Container host 2<br/>private IP 10.0.4.71, port 80"] --> C2["nginx container<br/>port 80"]
+            H2["Container host 2<br/>private IP 10.0.3.71, port 80"] --> C2["nginx container<br/>port 80"]
         end
     end
     YOU["You, in the browser<br/>EC2 Instance Connect"] -->|SSH port 22| T
-    T -->|"curl http://10.0.3.25<br/>allowed by ECSDemoSG"| H1
-    T -->|"curl http://10.0.4.71"| H2
+    T -->|"curl http://10.0.2.25<br/>allowed by ECSDemoSG"| H1
+    T -->|"curl http://10.0.3.71"| H2
     classDef box fill:#1f2937,stroke:#93c5fd,color:#f9fafb
     class T,H1,H2,C1,C2,YOU box
 ```
@@ -332,7 +334,7 @@ The IP addresses are examples. Yours will differ.
 4. **You send the request.** You type the command below. The test instance sends the request to port 80 on the host. Bridge mode passes it to port 80 in the nginx container, and nginx replies.
 
 ```bash
-curl http://10.0.3.25    # send an HTTP GET request to host 1 on port 80 and print the reply
+curl http://10.0.2.25    # send an HTTP GET request to host 1 on port 80 and print the reply
 ```
 
 ```text
@@ -344,6 +346,16 @@ curl http://10.0.3.25    # send an HTTP GET request to host 1 on port 80 and pri
 ```
 
 5. **You repeat** with the second host's IP and get the same page. Each host runs its own copy of the task.
+
+#### Let's follow the test request
+
+1. **`curl` on `TestEC2`** (public subnet) sends `GET /` to `10.0.2.25` on port 80.
+2. **The public subnet's route table** matches `10.0.0.0/16` to `local`, so the request stays inside the VPC.
+3. **The private subnet's network ACL** allows it (allow-all), then **the host's security group `ECSDemoSG`** allows HTTP on port 80.
+4. **The host** receives the request on its port 80. **Docker's bridge network** passes it to port 80 inside the nginx container, at an address such as `172.17.0.2`.
+5. **nginx** answers with its welcome page, and the reply goes back the same way. The security group lets the reply out automatically, because it is stateful.
+
+The request never touches the internet gateway or the NAT gateway, because both machines are inside the VPC ([How traffic moves in a VPC](09a-vpc-traffic-flows.md#2-route-tables-the-gps-for-leaving-traffic)).
 
 The request is allowed because the hosts' security group `ECSDemoSG` allows HTTP on port 80 from anywhere ([Lesson 10](10-create-an-ecs-cluster.md#3-place-the-hosts-in-the-network)). Inside the VPC, every subnet can reach every other subnet by default.
 
@@ -410,6 +422,12 @@ You asked for the task to run, but its containers have not started yet. ECS and 
 
 No. On Fargate, 0.25 vCPU needs at least 0.5 GB of memory, and the network mode must be `awsvpc`.
 </details>
+
+You should be able to explain these without looking:
+
+1. The difference between a task definition and a task.
+2. What `PENDING` and `RUNNING` mean, and who moves a task between them.
+3. Every hop of the test request, from `curl` to the nginx container.
 
 ---
 
