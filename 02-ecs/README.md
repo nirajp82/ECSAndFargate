@@ -279,6 +279,19 @@ Like the name of an IIS web farm, the cluster itself costs nothing. You pay for 
 
 **Important:** A cluster is not hardware and not a network. Creating the `ECSDemo` cluster starts no EC2 instances by itself. Instances appear only when an Auto Scaling group or a task asks for them.
 
+The Create cluster form in the ECS console shows these parts:
+
+![The ECS console's Create cluster form: Cluster name, an optional default namespace, then Infrastructure with two checkboxes, AWS Fargate (serverless) and Amazon EC2 instances. Under EC2 instances: Auto Scaling group set to Create new ASG, the operating system and AMI, the EC2 instance type, desired capacity minimum 0 and maximum 5, SSH key pair, and root EBS volume size.](https://files.readme.io/111a64e-lumeo-ecs-cluster-1.png)
+
+*Source: [Lumeo docs, AWS ECS guide](https://docs.lumeo.com/docs/aws-elastic-container-service). The screenshot shows Lumeo's own GPU app, so its values differ from the `MyWebApi` example. The ECS console layout may have changed since it was taken.*
+
+What to look at:
+
+- **Cluster name** is the only required field. The cluster is just this name.
+- **Infrastructure** has a checkbox for Fargate and one for EC2 instances. You can tick both, so one cluster holds both kinds of capacity.
+- **Everything under Amazon EC2 instances** configures the Auto Scaling group, not the cluster. That includes the instance type, the AMI, and the minimum and maximum.
+- **Default namespace** is the optional Service Connect namespace from the table below.
+
 ##### What a cluster holds
 
 | Part | What it is | Example |
@@ -356,6 +369,33 @@ A task definition's job is to describe your app once, so ECS can start identical
 | Task role | An IAM role that lets your app's code call AWS services, such as Amazon S3. | None, if the app calls no AWS service |
 | Task execution role | An IAM role that lets ECS pull a private ECR image and send logs to CloudWatch on the task's behalf. | `ecsTaskExecutionRole` |
 | Container definitions | One entry per container: name, image, ports, memory limits, and whether it is essential. | `WebServerContainer`, `nginx:latest` |
+
+
+#### The task definition form in the console
+
+![The ECS console's Create task definition form. Task definition family and revision at the top. Under Infrastructure requirements: Launch type with checkboxes for AWS Fargate and Amazon EC2 instances (EC2 ticked), operating system and architecture Linux/X86_64, network mode bridge, task size CPU 1 vCPU and memory 3 GB, then Task role set to None and Task execution role set to ecsTaskExecutionRole. Below starts Container - 1, marked Essential container.](https://files.readme.io/b8361f6-lumeo-ecs-task-1.png)
+
+*Source: [Lumeo docs, AWS ECS guide](https://docs.lumeo.com/docs/aws-elastic-container-service). The screenshot shows Lumeo's own GPU app, so its values differ from the `MyWebApi` example. The ECS console layout may have changed since it was taken.*
+
+What to look at, from top to bottom:
+
+1. **Task definition family** is the name. **Revision** is the version number that ECS adds each time you save.
+2. **Launch type** has two checkboxes. They say where tasks from this task definition may run. You can tick both.
+3. **Network mode** is chosen here, in the task definition, not on the cluster.
+4. **Task size** is the CPU and memory for the whole task, shared by all its containers.
+5. **Task role** and **Task execution role** are two separate roles. The task role is for your code. The task execution role is for ECS, to pull the image and send logs.
+6. **Container - 1** starts the list of containers. Each one has its own section.
+
+![The Container - 1 section of the form: name, Image URI, and Essential container set to Yes. Port mappings with host port 554 to container port 554 for TCP and UDP. A blue note says bridge network mode is selected and dynamic host port mappings are used by default, unless you specify a host port. Then Resource allocation limits: CPU, GPU, Memory hard limit, and Memory soft limit.](https://files.readme.io/6b208aa-lumeo-ecs-task-2.png)
+
+*Source: [Lumeo docs, AWS ECS guide](https://docs.lumeo.com/docs/aws-elastic-container-service). The screenshot shows Lumeo's own GPU app, so its values differ from the `MyWebApi` example. The ECS console layout may have changed since it was taken.*
+
+What to look at:
+
+- **Image URI** is the image that this container runs. For `MyWebApi`, it would be the ECR address of `my-web-api:1.0`.
+- **Essential container** set to Yes means the whole task stops if this container stops.
+- **Port mappings** has a host port and a container port. The blue note confirms that, in `bridge` mode, leaving the host port empty gives a dynamic port.
+- **Resource allocation limits** are per container. The memory hard limit and soft limit here are the two limits explained below.
 
 #### Container settings that matter
 
@@ -453,6 +493,19 @@ A task can hold several containers that belong together, such as `nginx` plus a 
 | Scaling | You start more by hand | Service Auto Scaling changes the desired count |
 | Tags | You tag each task yourself | `propagateTags` copies tags onto every task |
 | Use it when | A one-off job, a test, or a batch run | A website or API that must always be up |
+
+The console asks this question directly when you deploy:
+
+![The ECS console's Deployment configuration form. Application type offers Service (a group of long-running tasks, such as a web application) or Task (a standalone task that runs and terminates, such as a batch job). Below: task definition Family and Revision 15 (LATEST), Service name, Service type Replica or Daemon, and Desired tasks set to 1.](https://files.readme.io/1d61ad3-lumeo-ecs-service-2.png)
+
+*Source: [Lumeo docs, AWS ECS guide](https://docs.lumeo.com/docs/aws-elastic-container-service). The screenshot shows Lumeo's own GPU app, so its values differ from the `MyWebApi` example. The ECS console layout may have changed since it was taken.*
+
+What to look at:
+
+- **Application type** is the choice in the table above: an ECS service or a standalone task.
+- **Family** and **Revision** pick the task definition. This is how the ECS service knows what to run.
+- **Service type: Replica** keeps the desired number of tasks anywhere in the cluster. **Daemon** runs exactly one task on every container instance, for example a log agent.
+- **Desired tasks** is the desired count.
 
 #### Tags for cost reports
 
