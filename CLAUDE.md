@@ -81,6 +81,33 @@ thing, and where is it? Do I know every word? If any answer is "not sure," rewri
 
 ---
 
+## 2a. Teach step by step
+
+The body of every lesson teaches like a patient tutor, not like a reference table. Follow these
+seven habits.
+
+1. **Start with a story.** Open the first main section with a concrete goal: "Imagine you run an
+   online shop and want customers to reach it." Then list, in plain words, what that goal needs.
+2. **One piece at a time.** Give each piece its own short sub-section. Open it with one sentence
+   that says its job: "An internet gateway's job is to connect your VPC to the internet." Show
+   how the pieces work together only after each one has been introduced.
+3. **Follow the request.** For every process, write a "Let's follow what happens" numbered
+   trace. Each step names who sends something, where it goes, and what decides the next stop.
+   A `sequenceDiagram` can sit next to the trace, but never replaces it.
+4. **Name the confusion, then split it.** When two things are easy to mix up (inbound and
+   outbound traffic, a task definition and a task), say so plainly in one line. Then explain
+   each one in its own sub-section.
+5. **Small tables.** Two or three columns, one idea per table. Split a wide comparison into
+   smaller tables, or turn it into a trace.
+6. **"Important:" at the point of confusion.** Where a beginner would go wrong, add one plain
+   sentence starting with **Important:** in the body, not only in Common mix-ups.
+7. **Put it together, then check.** When it shows something no earlier section shows, end the
+   body with a short `#### Putting it together` view, such as two route tables side by side.
+   End Test yourself with "You should be able to explain these without looking:" and two to
+   four items.
+
+---
+
 ## 3. Explaining techniques (pick the ones that help)
 
 | Technique | What it is |
@@ -123,6 +150,7 @@ I revise from the top of each lesson, so it must stand on its own.
   - A single idea: two or three short sentences.
 - Never one long sentence joining ideas with "and," "while," or "then."
 - Shorter is better. Keep only what I need to revise; a page should not grow just to fill the template.
+- Keep tables small: two to four columns. A wide table that needs reading twice belongs split up.
 - Group by topic, with one `####` heading per main idea. Full sentences. No arrows or
   shorthand in place of words.
 - Cover every fact I need: each main idea, command, setting, number, and warning.
@@ -166,7 +194,8 @@ removed except hyphens, spaces become "-". "My notes / practice" -> #my-notes--p
 - Main sections are `###`, separated by `---`. Sub-sections are `####`.
 - No "big picture", "recap", or FAQ section: the revision summary, Words to know, Common
   mix-ups, and Test yourself already do those jobs. Never repeat in the body what a table or
-  diagram already shows.
+  diagram already shows. The one exception is a `#### Putting it together` sub-section
+  (section 2a, habit 7) that shows a combined view no earlier section shows.
 - The header and footer navigation tables are identical. Never use a `>` blockquote for the header.
 - First lesson: "Start of course" in Previous. Last lesson: "End of course" in Next.
 
