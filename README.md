@@ -42,3 +42,4 @@ These are my plain-English notes for each lesson. `CLAUDE.md` holds the rules fo
 | 11 | Demo: Launch Web Server as a Task in ECS and Test | [11-launch-web-server-as-a-task.md](02-ecs/11-launch-web-server-as-a-task.md) | Done |
 | 12 | Demo: Modify an ECS Cluster | [12-modify-an-ecs-cluster.md](02-ecs/12-modify-an-ecs-cluster.md) | Done |
 | 13 | ECS Bridge Networks | [13-ecs-bridge-networks.md](02-ecs/13-ecs-bridge-networks.md) | Done |
+| 14 | ECS AWSVPC Networks | [14-ecs-awsvpc-networks.md](02-ecs/14-ecs-awsvpc-networks.md) | Done |

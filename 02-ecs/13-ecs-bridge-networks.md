@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 12: Modify an ECS Cluster](12-modify-an-ecs-cluster.md) | [Course index](../README.md) | Lesson 14 (notes not written yet) |
+| [← Lesson 12: Modify an ECS Cluster](12-modify-an-ecs-cluster.md) | [Course index](../README.md) | [Lesson 14: ECS AWSVPC Networks →](14-ecs-awsvpc-networks.md) |
 
 ---
 
@@ -51,7 +51,7 @@
 | Limit | Fix |
 |:---|:---|
 | A fixed host port fits only one copy of a task on each host | Dynamic port mapping |
-| Every container on a host shares the host's security group | `awsvpc` mode, which gives each task its own ENI and security group (a later lesson) |
+| Every container on a host shares the host's security group | `awsvpc` mode, which gives each task its own ENI and security group ([Lesson 14](14-ecs-awsvpc-networks.md)) |
 
 #### Where dynamic host ports come from
 
@@ -469,4 +469,4 @@ These tasks need the `ECSDemo` cluster from [Lesson 10](10-create-an-ecs-cluster
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 12: Modify an ECS Cluster](12-modify-an-ecs-cluster.md) | [Course index](../README.md) | Lesson 14 (notes not written yet) |
+| [← Lesson 12: Modify an ECS Cluster](12-modify-an-ecs-cluster.md) | [Course index](../README.md) | [Lesson 14: ECS AWSVPC Networks →](14-ecs-awsvpc-networks.md) |
