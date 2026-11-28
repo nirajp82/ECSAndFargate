@@ -12,6 +12,7 @@ These are my plain-English notes for each lesson. `CLAUDE.md` holds the rules fo
 |:---:|:---|:---:|
 | 1 | Introduction | In progress |
 | 2 | ECS | In progress |
+| 3 | Introduction to EKS | Not started |
 
 (The section names are placeholders until the full Udemy curriculum is pasted in.)
 
@@ -47,3 +48,17 @@ Quick refresher for the whole section: [Section 2 refresher](02-ecs/README.md)
 | 14 | ECS AWSVPC Networks | [14-ecs-awsvpc-networks.md](02-ecs/14-ecs-awsvpc-networks.md) | Done |
 | 15 | ECS Tasks and Services | [15-ecs-tasks-and-services.md](02-ecs/15-ecs-tasks-and-services.md) | Done |
 | 16 | Demo: Fargate | [16-fargate-demo.md](02-ecs/16-fargate-demo.md) | Done |
+
+#### Section 3: Introduction to EKS
+
+| # | Lesson | Notes | Status |
+|:---:|:---|:---|:---:|
+| 21 | What is EKS? | | |
+| 22 | Install the AWS CLI | | |
+| 23 | EKS Basics | | |
+| 24 | Install kubectl and eksctl | | |
+| 25 | Pods, Services, and Nodes | | |
+| 26 | Understanding Kubernetes Pods | | |
+| 27 | Understanding Kubernetes Deployments | | |
+
+(Section 3 has 19 items in total, including 5 role plays. The lessons after 27 will be added when the rest of the list is pasted in.)
