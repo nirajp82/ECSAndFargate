@@ -40,3 +40,4 @@ These are my plain-English notes for each lesson. `CLAUDE.md` holds the rules fo
 | 9a | Extra: How traffic moves in a VPC | [09a-vpc-traffic-flows.md](02-ecs/09a-vpc-traffic-flows.md) | Done |
 | 10 | Demo: Create an ECS Cluster | [10-create-an-ecs-cluster.md](02-ecs/10-create-an-ecs-cluster.md) | Done |
 | 11 | Demo: Launch Web Server as a Task in ECS and Test | [11-launch-web-server-as-a-task.md](02-ecs/11-launch-web-server-as-a-task.md) | Done |
+| 12 | Demo: Modify an ECS Cluster | [12-modify-an-ecs-cluster.md](02-ecs/12-modify-an-ecs-cluster.md) | Done |
