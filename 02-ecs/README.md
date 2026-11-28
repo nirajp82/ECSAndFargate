@@ -78,7 +78,7 @@ With Fargate, the container instances disappear from your view. AWS supplies the
 | Task definition | A saved recipe for a task: containers, images, CPU, memory, ports, network mode, roles. |
 | Task | One running copy of a task definition. It holds one container or a few that run together. |
 | Container | One running process from one image, inside a task. |
-| Service | An ECS setting that keeps a chosen number of tasks running and replaces any that stop. |
+| ECS service | A supervisor inside a cluster that keeps a chosen number of tasks running and replaces any that stop. It is not your app. |
 | Capacity provider | The setting that tells ECS where compute comes from: an Auto Scaling group, Fargate, or Fargate Spot. |
 | Container instance | An EC2 instance that runs the ECS agent and is registered to a cluster. |
 | ECS container agent | A small program on each container instance that connects it to ECS and starts or stops containers. |
@@ -92,32 +92,66 @@ With Fargate, the container instances disappear from your view. AWS supplies the
 
 ### 3. The building blocks, one at a time
 
-**Important:** The task definition and the task are easy to mix up. The task definition is the recipe; a task is one meal cooked from it. One task definition can produce hundreds of tasks.
+#### How the pieces fit together: one example
 
-#### How the pieces nest
+Imagine you want three copies of your .NET web API, `MyWebApi`, always running on AWS. Here is every piece, using one example and one everyday comparison: a delivery company's depot.
 
-```mermaid
-flowchart TD
-    R["Amazon ECR repository<br/>stores the image"]
-    TD["Task definition<br/>the recipe (WebServers:1)"]
-    subgraph C["ECS cluster (one Region)"]
-        S["Service<br/>keeps 2 tasks running"]
-        subgraph T1["Task 1"]
-            C1["Container: nginx"]
-        end
-        subgraph T2["Task 2"]
-            C2["Container: nginx"]
-        end
-    end
-    TD -->|"is used by"| S
-    S -->|"starts and replaces"| T1
-    S -->|"starts and replaces"| T2
-    R -->|"image pulled when a task starts"| C1
-    R -->|"image pulled when a task starts"| C2
-    style C fill:#1f3a5f,stroke:#6fa8dc,color:#ffffff
-    style T1 fill:#2d4a2d,stroke:#93c47d,color:#ffffff
-    style T2 fill:#2d4a2d,stroke:#93c47d,color:#ffffff
+| Piece | In the `MyWebApi` example | In the delivery depot |
+|:---|:---|:---|
+| **Image** | `my-web-api:1.0` in Amazon ECR: the output of `dotnet publish`, packaged. Nothing runs. | The goods in the warehouse |
+| **Task definition** | `MyWebApi:1`: "run image `my-web-api:1.0` with 0.25 vCPU, 512 MiB, port 8080". Nothing runs. | The delivery instructions on a form |
+| **Cluster** | `ECSDemo`: the named place where the tasks run | The depot, **Oregon Depot** |
+| **Container instance** (EC2 only) | One of the two EC2 instances in `ECSDemo`, each running the ECS agent | A van with a driver who radios in "I have room" |
+| **ECS service** | "Always keep 3 tasks of `MyWebApi:1` running in `ECSDemo`" | A standing order: "always keep 3 parcels on the downtown route" |
+| **Task** | One running copy, with its own IP address. There are 3. | One parcel being carried in a van |
+| **Container** | The process `dotnet MyWebApi.dll` inside each task | What is inside the parcel |
+
+ECS itself is the dispatcher. It reads the standing order, and it picks a van with room for each parcel.
+
+#### Task definition versus task
+
+**Important:** The task definition and the task are easy to mix up. In .NET terms, the task definition is a class, and a task is an object made from it.
+
+| .NET | ECS |
+|:---|:---|
+| `class MyWebApi { ... }`: a description that runs nothing | Task definition `MyWebApi:1` |
+| `new MyWebApi()`, called three times: three separate objects | Three tasks, each with its own IP address and memory |
+| Editing the class does not change objects that already exist | Editing makes revision `MyWebApi:2`. Running tasks stay on revision 1 until they are replaced. |
+
+A task usually has one container, which is why "task" and "container" feel the same. A task can hold more than one container, such as your API plus a log shipper that must run beside it (section 5).
+
+#### An ECS service is a supervisor
+
+The word "service" means three things on AWS. An *AWS service* is a product, such as Amazon S3. *Your service* is your app. An **ECS service** is a supervisor inside a cluster.
+
+**Important:** An ECS service is not your app. It is the supervisor that keeps your app's tasks running.
+
+You tell it the task definition and the desired count once. Then ECS keeps making that true:
+
+1. **A task crashes.** ECS sees 2 running instead of 3, and it starts a new one.
+2. **An EC2 instance dies.** ECS starts the lost tasks on other instances.
+3. **You point it at `MyWebApi:2`.** ECS replaces the old tasks a few at a time, so the app stays up.
+4. **A new task becomes healthy.** ECS adds it to the load balancer.
+
+A task started with **Run task** has no supervisor. When it stops, nothing brings it back.
+
+#### What sits inside the cluster, and what does not
+
+```text
+AWS account, Region us-west-2
+├── ECR repository: my-web-api (image 1.0)    <- outside the cluster
+├── Task definition: MyWebApi:1               <- outside the cluster; any cluster can use it
+└── Cluster: ECSDemo
+    ├── Capacity: 2 EC2 container instances, or Fargate
+    └── ECS service: keeps 3 tasks of MyWebApi:1 running
+        ├── Task 1 -> container: dotnet MyWebApi.dll
+        ├── Task 2 -> container: dotnet MyWebApi.dll
+        └── Task 3 -> container: dotnet MyWebApi.dll
 ```
+
+The same task definition can run in several clusters, such as `shop-test` and `shop-prod`.
+
+**With Fargate, the cluster still exists.** You still create `ECSDemo` and run tasks in it. It just has no instances you manage, like a depot that rents a van for every trip instead of owning vans.
 
 #### Container image and Amazon ECR
 
@@ -135,7 +169,7 @@ More in [Lesson 8](08-ec2-container-hosts.md).
 
 A cluster's job is to group your tasks and services, and the capacity they run on, under one name. AWS defines it as "a logical grouping of tasks or services that provides the infrastructure capacity for your containerized applications".
 
-Think of a cluster as a named project folder. The folder itself is empty and costs nothing. What matters, and what you pay for, is what you put inside it.
+Like the depot above, the cluster itself costs nothing. You pay for the EC2 instances or Fargate tasks in it.
 
 **Important:** A cluster is not hardware and not a network. Creating the `ECSDemo` cluster starts no EC2 instances by itself. Instances appear only when an Auto Scaling group or a task asks for them.
 
@@ -194,9 +228,9 @@ aws ecs describe-clusters --region us-west-2 --clusters ECSDemo
 aws ecs delete-cluster --region us-west-2 --cluster ECSDemo
 ```
 
-#### Task definition, task, container, service
+#### Task definitions and tasks in detail
 
-These four are covered in detail in sections 4 and 5 below.
+Sections 4 and 5 cover their settings.
 
 ---
 
