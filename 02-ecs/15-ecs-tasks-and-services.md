@@ -14,7 +14,7 @@
 |:---|:---|
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
-| [1. How big should a task be?](#1-how-big-should-a-task-be) | Task size versus container size, reservations and limits, right-sizing |
+| [1. How big should a task be?](#1-how-big-should-a-task-be) | Task size versus container size, reservations and limits, whether to use reservations, right-sizing |
 | [2. Which containers belong in one task?](#2-which-containers-belong-in-one-task) | The scaling problem, sidecars, start order, and the four tests |
 | [3. One IAM role for each task definition](#3-one-iam-role-for-each-task-definition) | Task roles and least privilege |
 | [4. A task versus a service](#4-a-task-versus-a-service) | Standalone tasks, what a service adds, and how it replaces a failed task |
@@ -84,6 +84,8 @@ Services should use `awsvpc` network mode, so each task gets its own elastic net
 | A sidecar in the same task | Every main container needs its own helper | A Fluent Bit log router next to the API |
 | A standalone task | The work runs once and ends | A database migration |
 | A service | The app must stay up and scale | A shop's public website |
+| `memoryReservation` with a higher `memory` | The app usually needs little but sometimes bursts | An API at 300 MiB that spikes to 700 MiB |
+| `memory` alone | A memory leak must never touch other tasks | A third-party image you cannot fix |
 
 #### Key takeaways
 
@@ -173,6 +175,17 @@ How each setting behaves:
 | Container `memory` | Limit (hard limit) | The container is killed if it goes above it. |
 
 [Lesson 11](11-launch-web-server-as-a-task.md#memory-hard-limit-and-soft-limit) covers the two memory limits in detail. On EC2, each container must set `memory`, `memoryReservation`, or both, unless the task sets a task-level `memory`.
+
+#### Whether to use reservations
+
+A reservation is a trade-off. Set it too high, and host space sits idle. Set it too low, and ECS packs too many tasks onto a host, so they fight over CPU and memory when traffic peaks. Set each reservation near the normal use you measured in a load test.
+
+| Choice | Use it when |
+|:---|:---|
+| Task size only, no container values | The task has one main container, or runs on Fargate. The containers share the task's pool freely. |
+| Container `cpu` | A sidecar and the main container compete for CPU. The reservation keeps the main container's share under load. |
+| `memoryReservation` with a higher `memory` | The app usually needs little but sometimes bursts. ECS reserves only the lower number, so more tasks fit on each EC2 host. |
+| `memory` alone | A memory leak must never touch other tasks. ECS reserves the full amount and kills the container above it. |
 
 #### Let's follow what happens when ECS places a task on EC2
 
