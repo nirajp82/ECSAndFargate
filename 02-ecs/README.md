@@ -174,19 +174,42 @@ The terms are grouped by topic. Each one is used somewhere on this page.
 
 #### How the pieces fit together: one example
 
-Imagine you want three copies of your .NET web API, `MyWebApi`, always running on AWS. Here is every piece, using one example and one everyday comparison: a delivery company's depot.
+Imagine you want three copies of your .NET web API, `MyWebApi`, always running on AWS. Here is every piece, using one example. Each piece is compared to hosting the same API on an IIS web farm: two Windows servers behind a load balancer.
 
-| Piece | In the `MyWebApi` example | In the delivery depot |
+| Piece | In the `MyWebApi` example | IIS equivalent |
 |:---|:---|:---|
-| **Image** | `my-web-api:1.0` in Amazon ECR: the output of `dotnet publish`, packaged. Nothing runs. | The goods in the warehouse |
-| **Task definition** | `MyWebApi:1`: "run image `my-web-api:1.0` with 0.25 vCPU, 512 MiB, port 8080". Nothing runs. | The delivery instructions on a form |
-| **Cluster** | `ECSDemo`: the named place where the tasks run | The depot, **Oregon Depot** |
-| **Container instance** (EC2 only) | One of the two EC2 instances in `ECSDemo`, each running the ECS agent | A van with a driver who radios in "I have room" |
-| **ECS service** | "Always keep 3 tasks of `MyWebApi:1` running in `ECSDemo`" | A standing order: "always keep 3 parcels on the downtown route" |
-| **Task** | One running copy, with its own IP address. There are 3. | One parcel being carried in a van |
-| **Container** | The process `dotnet MyWebApi.dll` inside each task | What is inside the parcel |
+| **Image** | `my-web-api:1.0` in Amazon ECR: the output of `dotnet publish`, packaged. Nothing runs. | The published folder from `dotnet publish` |
+| **Task definition** | `MyWebApi:1`: "run image `my-web-api:1.0` with 0.25 vCPU, 512 MiB, port 8080". Nothing runs. | The site and application pool settings |
+| **Cluster** | `ECSDemo`: the named place where the tasks run | The web farm, "Production farm" |
+| **Container instance** (EC2 only) | One of the two EC2 instances in `ECSDemo` | One IIS server in the farm |
+| **ECS agent** | The program on each container instance that starts and stops containers when ECS says so | The IIS service on each server (WAS) that starts and stops `w3wp.exe` |
+| **ECS service** | "Always keep 3 tasks of `MyWebApi:1` running in `ECSDemo`" | The app pool's auto-restart, plus the load balancer's list of healthy servers |
+| **Task** | One running copy, with its own IP address. There are 3. | One running `w3wp.exe` worker process |
+| **Container** | The process `dotnet MyWebApi.dll` inside each task | The app running inside that worker process |
 
-ECS itself is the dispatcher. It reads the standing order, and it picks a van with room for each parcel.
+The task definition's settings map almost one to one onto IIS settings:
+
+| Task definition setting | IIS setting |
+|:---|:---|
+| Port mapping, such as host port 80 to container port 8080 | Site binding, such as `http` on port 80 |
+| Memory hard limit | App pool **Private Memory Limit** |
+| Task role | App pool **identity**, the account your code runs as |
+| Desired count of 3 (on the ECS service) | A web garden of 3 worker processes, spread across the farm |
+
+The same events happen in both worlds:
+
+| What happens | In IIS | In ECS |
+|:---|:---|:---|
+| The app crashes | WAS starts a new `w3wp.exe` | The ECS service starts a new task |
+| A server dies | The load balancer stops sending it traffic | The ECS service starts the lost tasks on other instances |
+| You deploy version 1.1 | An overlapped recycle starts the new worker process before the old one stops | A rolling deployment starts new tasks before stopping old ones |
+| You need more capacity | You add a server to the farm by hand | The Auto Scaling group adds a container instance |
+
+The comparison breaks in three places:
+
+- **IIS has no central brain across servers.** You deploy to each server yourself. ECS is one scheduler for the whole cluster, and it picks the instance for each task.
+- **Tasks are more isolated than worker processes.** In `awsvpc` mode, each task has its own IP address. Worker processes on one IIS server share the server's address, which is like `bridge` mode.
+- **IIS cannot tie processes together.** A task with two containers is like `w3wp.exe` plus a log agent that always start and stop together.
 
 #### Task definition versus task
 
@@ -231,7 +254,7 @@ AWS account, Region us-west-2
 
 The same task definition can run in several clusters, such as `shop-test` and `shop-prod`.
 
-**With Fargate, the cluster still exists.** You still create `ECSDemo` and run tasks in it. It just has no instances you manage, like a depot that rents a van for every trip instead of owning vans.
+**With Fargate, the cluster still exists.** You still create `ECSDemo` and run tasks in it. It just has no instances you manage. This is like Azure App Service: the farm still has a name, but you never see or patch its servers.
 
 #### Container image and Amazon ECR
 
@@ -249,7 +272,7 @@ More in [Lesson 8](08-ec2-container-hosts.md).
 
 A cluster's job is to group your tasks and services, and the capacity they run on, under one name. AWS defines it as "a logical grouping of tasks or services that provides the infrastructure capacity for your containerized applications".
 
-Like the depot above, the cluster itself costs nothing. You pay for the EC2 instances or Fargate tasks in it.
+Like the name of an IIS web farm, the cluster itself costs nothing. You pay for the EC2 instances or Fargate tasks in it.
 
 **Important:** A cluster is not hardware and not a network. Creating the `ECSDemo` cluster starts no EC2 instances by itself. Instances appear only when an Auto Scaling group or a task asks for them.
 
