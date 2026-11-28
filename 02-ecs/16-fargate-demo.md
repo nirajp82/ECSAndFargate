@@ -21,7 +21,9 @@
 | [5. Create the service](#5-create-the-service) | Launch type, desired count, networking, load balancing, auto scaling |
 | [6. Test through the load balancer](#6-test-through-the-load-balancer) | Following one browser request to a task |
 | [7. Look at the task ENIs](#7-look-at-the-task-enis) | Finding each task's ENI, subnet, and IP addresses |
-| [8. Clean up](#8-clean-up) | What to delete, in which order, and why |
+| [8. Desired state and what happens when things fail](#8-desired-state-and-what-happens-when-things-fail) | Reconciling, a failed task, a failed EC2 container instance, and how Auto Scaling replaces it |
+| [9. How Fargate changes the capacity model](#9-how-fargate-changes-the-capacity-model) | A pool of instances versus compute for each task |
+| [10. Clean up](#10-clean-up) | What to delete, in which order, and why |
 | [Common mix-ups](#common-mix-ups) | Wrong ideas beginners often have |
 | [Test yourself](#test-yourself) | Four quiz questions |
 | [Practical notes](#practical-notes) | Cost, security, and pitfalls |
@@ -53,10 +55,31 @@
 5. Open the ALB's DNS name in a browser. The nginx welcome page appears.
 6. In EC2, **Network interfaces**, the four ENIs whose description starts with `arn:aws:ecs` belong to the four tasks.
 
-#### Fargate versus EC2 for this setup
+#### How the ALB spreads requests
+
+- The ECS service registers each task's IP address and port in the target group, and removes stopped tasks.
+- The ALB sends each request to one healthy target. By default it takes them in turn (round robin), across both Availability Zones.
+- A target that fails its health checks gets no new requests until it passes again.
+
+#### Desired state and failures
+
+The service's desired count (4) is the *desired state*. The service scheduler compares it with the running count again and again, and starts or stops tasks to close any gap.
+
+| What fails | Who fixes it | What happens |
+|:---|:---|:---|
+| A task (its essential container stops) | The ECS service | It starts a new task, and registers the new IP address in the target group |
+| An EC2 container instance | The ECS service, and the Auto Scaling group | The service starts the lost tasks on other instances with room. The group replaces the instance. |
+| Fargate's own compute | AWS, then the ECS service | The task stops, and the service starts a new one. You never see or replace a host. |
+
+The Auto Scaling group restores container instances on its own. It health-checks each EC2 instance, terminates a failed one, and launches a replacement to get back to its desired capacity. The new instance's ECS agent joins the cluster.
+
+#### Fargate versus EC2: the capacity model
 
 | | ECS on EC2 | ECS on Fargate |
 |:---|:---|:---|
+| Where capacity comes from | A pool of EC2 instances you size in advance | AWS supplies exactly each task's CPU and memory when it starts |
+| How tasks fit | ECS packs tasks onto instances with room | Each task runs alone in its own isolated compute |
+| Scaling layers | Two: tasks, and the instances under them | One: tasks only |
 | Cluster setup | Auto Scaling group, launch template, EC2 instances | Nothing beyond the cluster |
 | Ports | You choose static or dynamic host ports | Only the container port; each task has its own IP |
 | You pay for | The EC2 instances, full or empty | Each task's CPU and memory, per second |
@@ -98,6 +121,11 @@
 | Essential container | A container the task cannot live without. If it stops, ECS stops the whole task. |
 | Service | An ECS feature that keeps a set number of tasks running and replaces failed ones ([Lesson 15](15-ecs-tasks-and-services.md#4-a-task-versus-a-service)). |
 | Desired count | How many tasks a service keeps running. |
+| Desired state | The goal you set, such as "four tasks running". ECS keeps working until the real state matches it. |
+| Service scheduler | The part of ECS that runs services. It starts and stops tasks to match the desired count. |
+| Round robin | Taking turns: request 1 goes to the first target, request 2 to the next, and so on. |
+| Auto Scaling group | An Amazon EC2 Auto Scaling feature that keeps a set number of EC2 instances running and replaces failed ones. |
+| Container instance | An EC2 instance that runs the ECS agent and is registered to a cluster ([Lesson 8](08-ec2-container-hosts.md)). |
 | Application Load Balancer (ALB) | A load balancer from Elastic Load Balancing (ELB) that spreads web requests across targets. |
 | Listener | The part of an ALB that waits on a port, such as HTTP 80, and forwards requests to a target group. |
 | Target group | The list of places an ALB sends traffic to. With type `ip`, each entry is an IP address and port. |
@@ -389,6 +417,30 @@ aws ecs create-service --region us-west-2 --cluster ECSDemoFargate --service-nam
 
 In EC2, **Load Balancers**, select `ECSDemo` and copy its **DNS name**. Paste it into a new browser tab. The "Welcome to nginx!" page appears.
 
+#### How the ALB spreads requests across the four tasks
+
+The ALB's job is to share requests fairly among the tasks, and only among the healthy ones. It is like a host at a restaurant who seats each new guest at the next free table, but skips any table being cleaned.
+
+Three things decide where a request goes:
+
+| What decides | How it works |
+|:---|:---|
+| Which targets exist | The ECS service keeps `DemoFG` up to date. It registers each new task's IP address and port, and deregisters each stopped task. |
+| Which targets are healthy | The ALB requests `/` from every target every 30 seconds by default. A target that fails its checks gets no new requests until it passes again. |
+| Which healthy target is next | The target group's routing algorithm. The default is *round robin*: each target in turn. |
+
+The ALB has a node in each of its two Availability Zones. By default, each node can send requests to targets in both zones (this is called *cross-zone load balancing*). So all four tasks share the load evenly.
+
+You can change the algorithm on the target group's **Attributes** tab:
+
+| Algorithm | Use it when |
+|:---|:---|
+| Round robin (default) | Requests take about the same time, as with nginx serving a page |
+| Least outstanding requests | Some requests are slow, so a busy task should get fewer new ones |
+| Weighted random | You want random spreading, optionally with automatic shifting away from failing targets |
+
+**Important:** The ALB never finds tasks on its own. If a task is not in the target group, it gets no traffic, even when it is running. When a task stops, ECS deregisters it first and lets open requests finish ([draining in Lesson 13](13-ecs-bridge-networks.md#4-how-the-load-balancer-finds-each-container)).
+
 #### Let's follow the request
 
 1. **The browser** looks up `ECSDemo-1234567890.us-west-2.elb.amazonaws.com` and gets the ALB's public addresses.
@@ -433,7 +485,113 @@ aws ec2 describe-network-interfaces --region us-west-2 `
 
 ---
 
-### 8. Clean up
+### 8. Desired state and what happens when things fail
+
+The service's job is not to start four tasks once. Its job is to keep four tasks running, whatever breaks.
+
+#### Desired state
+
+When you set **Desired tasks** to 4, you describe the goal, not the steps. That goal is the *desired state*. The *actual state* is how many tasks really run right now.
+
+The service scheduler compares the two again and again, and closes any gap (this is called *reconciling*). Think of a thermostat. You set 21 degrees, and it switches the heating on or off whenever the room drifts away from 21.
+
+| Running count | What the service scheduler does |
+|:---|:---|
+| Below 4 | Starts new tasks |
+| Above 4 | Stops tasks, for example after you lower the desired count |
+| Exactly 4 | Nothing; it keeps watching |
+
+[Lesson 11](11-launch-web-server-as-a-task.md#desired-state-versus-actual-state) shows desired status and last status for a single task.
+
+```powershell
+# Compare the desired count with the running and pending counts
+aws ecs describe-services --region us-west-2 --cluster ECSDemoFargate --services FargateWebservers `
+  --query "services[0].[desiredCount,runningCount,pendingCount]" --output table
+```
+
+A task failing and an EC2 instance failing are easy to mix up. A task is one copy of the app. An EC2 instance is the compute that tasks run on, and only exists on ECS on EC2. Different parts of AWS repair each one.
+
+#### Let's follow what happens when a task fails
+
+The nginx container in one of the four `FargateWebservers` tasks crashes:
+
+1. **ECS** sees that the essential container `WebServerFargate` stopped, so it stops the whole task.
+2. **ECS** deregisters the task's IP address, such as `10.0.3.15:80`, from `DemoFG`. The ALB now sends requests to the other three tasks only.
+3. **The service scheduler** sees 3 running tasks and a desired count of 4.
+4. **The service scheduler** starts a new task. ECS gives it a new ENI and a new IP address, such as `10.0.3.122`.
+5. **ECS** registers `10.0.3.122:80` in `DemoFG`. After the 30-second grace period and a passed health check, the ALB sends it requests.
+
+Visitors see no outage, because the other three tasks keep serving the site. The same steps happen on ECS on EC2.
+
+#### Let's follow what happens when an EC2 container instance fails
+
+This only happens on ECS on EC2. Picture the same service on the `ECSDemo` cluster from [Lesson 10](10-create-an-ecs-cluster.md), with two tasks on each of two container instances. Instance B loses power:
+
+1. **Instance B's two tasks** stop answering, and its ECS agent stops reporting to ECS.
+2. **The ALB** sees both tasks fail their health checks, and stops sending them requests. The other two tasks carry the site.
+3. **The ECS service** treats the two failing targets as unhealthy tasks. It replaces them by starting two new tasks on instance A, if instance A has room.
+4. **The Auto Scaling group** sees that instance B failed its EC2 status checks. It terminates instance B and launches a replacement (next sub-section). ECS then marks instance B's old tasks as stopped.
+5. **The new instance's ECS agent** registers with the cluster. ECS can now place tasks on it.
+
+If instance A has no room, the two new tasks wait in `PROVISIONING` until a new instance joins.
+
+**Important:** ECS replaces tasks, never EC2 instances. Only the Auto Scaling group brings back a lost instance. Without one, the cluster stays smaller for good ([Lesson 8](08-ec2-container-hosts.md#lets-follow-what-happens-when-a-whole-host-stops)).
+
+#### How Auto Scaling restores container instances
+
+The Auto Scaling group's job is to keep its desired capacity of healthy EC2 instances, such as 2. It does this with its own desired-state loop, one layer below the service's:
+
+1. **The Auto Scaling group** checks each instance's health. By default it uses EC2 status checks, which catch failed hardware or a frozen operating system.
+2. **The Auto Scaling group** marks a failing instance unhealthy and terminates it. It now has 1 instance and wants 2.
+3. **The Auto Scaling group** launches a new instance from the launch template ([Lesson 12](12-modify-an-ecs-cluster.md#launch-template-versions)).
+4. **The new instance** starts the ECS agent. The agent reads the cluster name from the instance's user data and registers it as a container instance.
+5. **ECS** sees the new instance's free CPU and memory and can place waiting tasks on it.
+
+With ECS managed scaling turned on, ECS also raises the group's desired capacity when tasks have no room ([Lesson 12](12-modify-an-ecs-cluster.md#two-layers-two-desired-numbers)).
+
+| Layer | Desired number | Who restores it |
+|:---|:---|:---|
+| Tasks | The service's desired count | The ECS service scheduler |
+| EC2 container instances | The Auto Scaling group's desired capacity | Amazon EC2 Auto Scaling |
+
+#### On Fargate, there is no instance layer
+
+On Fargate, the bottom row of that table does not exist. If the compute under a task fails, the task stops and the service replaces it, exactly as in the task trace. AWS also retires Fargate tasks now and then to apply security patches. It sends a notice to the AWS Health Dashboard first, and the service starts a replacement for each retired task.
+
+---
+
+### 9. How Fargate changes the capacity model
+
+*Capacity* means the CPU and memory that tasks can run on. EC2 and Fargate supply it in different ways.
+
+Think of a car park. On EC2, you build the car park in advance and pay for every space, filled or empty. On Fargate, a space appears the moment a car arrives, sized for that car, and you pay only while it is parked.
+
+#### On EC2: a pool you build and fill
+
+1. **You** choose an instance type and an Auto Scaling group size, such as two `t3.medium` instances.
+2. **ECS** packs tasks onto the instances that have room, using the task's CPU and memory reservations.
+3. **You** keep spare room, so new and replacement tasks have somewhere to go.
+4. **Two layers** scale: Service Auto Scaling changes the task count, and the Auto Scaling group changes the instance count.
+
+#### On Fargate: capacity for each task
+
+1. **You** choose a task size, such as 0.5 vCPU and 1 GB, in the task definition.
+2. **Fargate** supplies exactly that compute for each task when it starts. Each task runs in its own isolated environment, with its own kernel, and shares nothing with other tasks.
+3. **Nobody** keeps spare room, because there is no pool to fill.
+4. **One layer** scales: Service Auto Scaling changes the task count, and Fargate supplies compute for each new task.
+
+| Question | ECS on EC2 | ECS on Fargate |
+|:---|:---|:---|
+| What do you size? | Instances, and then tasks | Tasks only |
+| What sits idle? | Empty space on instances | Nothing outside the tasks |
+| Who patches the compute? | You, by replacing instances | AWS |
+| Use it when | Steady load that fills instances well, or you need GPUs or custom AMIs | Changing load, or you want no instance work |
+
+**Important:** Fargate takes away the instances, not the sizing. A task that is too big costs money on every copy, every second it runs.
+
+---
+
+### 10. Clean up
 
 Cleanup has an order, because some pieces depend on others. The cluster and the ALB can stay if you continue with the next lesson today.
 
@@ -466,7 +624,7 @@ aws elbv2 delete-target-group --region us-west-2 --target-group-arn $tg
 | "With `awsvpc`, I do not need a port mapping at all." | You still list container port 80. The service names it when it registers tasks in the target group. |
 | "The default security group lets the ALB in." | It allows only members of the same group. Add a rule for TCP 80 from the ALB's group. |
 | "A public IP on a task in a private subnet exposes it." | The subnet has no route from the internet, so nobody can reach it. It only adds cost. |
-| "Deleting the task definition's revision is one click." | You deregister it first, so it becomes `INACTIVE`, and only then delete it. |
+| "ECS replaces a failed EC2 instance." | ECS replaces tasks only. The Auto Scaling group replaces EC2 instances, and Fargate has no instances to replace. |
 | "Stopping the tasks is enough cleanup." | The service starts new ones. Delete the service. |
 
 ---
@@ -486,9 +644,9 @@ The tasks' security group does not allow TCP 80 from the ALB's security group. O
 </details>
 
 <details>
-<summary>3. What does a 30-second health check grace period do?</summary>
+<summary>3. On ECS on EC2, one of two container instances loses power. What repairs the tasks, and what repairs the instance?</summary>
 
-For the first 30 seconds after a task starts, ECS ignores failed load balancer health checks for it. The app gets time to start before ECS treats it as broken.
+The ECS service starts the lost tasks on the other instance, if it has room. The Auto Scaling group sees the failed status checks, terminates the instance, and launches a new one, whose agent joins the cluster. On Fargate, only the first part happens, because there is no instance layer.
 </details>
 
 <details>
@@ -499,9 +657,10 @@ The service sees three running tasks and a desired count of four. It starts a ne
 
 You should be able to explain these without looking:
 
-1. What the Fargate option on a cluster creates, and what it does not.
-2. The path of one browser request from the ALB's DNS name to an nginx task.
-3. The cleanup order, and why each step must come before the next.
+1. How the ALB picks a task for each request, and how it learns which tasks exist.
+2. What desired state means, and the two desired-state loops on ECS on EC2.
+3. What happens when a task fails, compared with when an EC2 container instance fails.
+4. How Fargate changes the capacity model compared with ECS on EC2.
 
 ---
 
@@ -543,7 +702,7 @@ These tasks use the `ECSDemo` VPC from [Lesson 9](09-configure-vpc-and-networkin
   4. If you are not continuing today, delete the `ECSDemo` ALB and the `ECSDemoFargate` cluster. Then delete `FargateWebSG` and `ECSALB`, and the network stack as in [Lesson 10](10-create-an-ecs-cluster.md#my-notes--practice).
 
   ```powershell
-  # Steps 1 to 3 are the commands in section 8. Then:
+  # Steps 1 to 3 are the commands in section 10. Then:
   aws elbv2 delete-load-balancer --region us-west-2 --load-balancer-arn <ECSDemo ALB ARN>
   aws ecs delete-cluster --region us-west-2 --cluster ECSDemoFargate
   # Wait a few minutes for the task ENIs and ALB ENIs to disappear, then remove both groups
