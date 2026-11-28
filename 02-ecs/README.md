@@ -1,0 +1,573 @@
+# Section 2 — ECS: refresher
+
+**Course:** [ECS and Fargate](https://www.udemy.com/course/ecsandfargate/) &nbsp;·&nbsp; **Section 2:** ECS &nbsp;·&nbsp; **Covers:** Lessons 6 to 14
+
+| Previous | Course | Lessons |
+|:---|:---:|---:|
+| [← Section 1 lessons](../01-introduction/05-intro-to-containers.md) | [Course index](../README.md) | [First lesson: Intro to ECS →](06-intro-to-ecs.md) |
+
+This page is a one-stop refresher for Section 2. Read it top to bottom in about 15 minutes to remember how Amazon ECS, tasks, and containers fit together. Each topic links to its full lesson.
+
+---
+
+**On this page**
+
+| Topic |
+|:---|
+| [1. The whole picture in two diagrams](#1-the-whole-picture-in-two-diagrams) |
+| [2. Words to know](#2-words-to-know) |
+| [3. The building blocks, one at a time](#3-the-building-blocks-one-at-a-time) |
+| [4. Task definitions](#4-task-definitions) |
+| [5. Tasks and services](#5-tasks-and-services) |
+| [6. Where tasks run: EC2 or Fargate](#6-where-tasks-run-ec2-or-fargate) |
+| [7. Running your own EC2 capacity](#7-running-your-own-ec2-capacity) |
+| [8. The VPC around the cluster](#8-the-vpc-around-the-cluster) |
+| [9. Network modes: bridge and awsvpc](#9-network-modes-bridge-and-awsvpc) |
+| [10. Follow one request from a user to a container](#10-follow-one-request-from-a-user-to-a-container) |
+| [11. Docker ideas and their ECS equivalents](#11-docker-ideas-and-their-ecs-equivalents) |
+| [12. Common mix-ups](#12-common-mix-ups) |
+| [13. When something goes wrong](#13-when-something-goes-wrong) |
+| [14. Cost and cleanup](#14-cost-and-cleanup) |
+| [15. Lessons in this section](#15-lessons-in-this-section) |
+
+---
+
+### 1. The whole picture in two diagrams
+
+Imagine you built a web API in a Docker image. You want it to run on AWS, stay up all day, and restart by itself if it crashes. Amazon Elastic Container Service (ECS) does that job. ECS is a *container orchestrator*: software that decides where each container runs, keeps the right number running, and replaces any that fail.
+
+#### Where everything lives
+
+![Amazon ECS architecture: a container image is pushed to a container registry. Inside a Region and a VPC, an Amazon ECS cluster spans two Availability Zones. Each zone has container instances that run the ECS agent and tasks. A task definition, and a service made of a task definition plus a service description, are sent to the container instances. The ECS agent pulls images from the registry.](../images/section2-ecs-architecture.png)
+
+*Source: AWS, Amazon ECS Developer Guide.*
+
+Read the diagram from the outside in:
+
+1. **Region.** Everything sits in one AWS Region, such as Oregon (`us-west-2`).
+2. **Container registry.** Your container image is stored in a registry, usually Amazon Elastic Container Registry (ECR).
+3. **VPC.** A Virtual Private Cloud (VPC) is your own isolated virtual network in AWS. It is split across two Availability Zones (AZ 1 and AZ 2), which are separate groups of data centres.
+4. **Amazon ECS cluster.** The orange dotted box is the cluster: a named group of capacity where tasks run.
+5. **Container instances.** These are EC2 instances that joined the cluster. Each one runs the **ECS agent** and some **tasks**.
+6. **Task definition and service.** On the left, you give ECS a task definition (the recipe). A **service** is a task definition plus a service description, such as "always run 4 copies".
+7. **The arrow up to the registry.** The ECS agent on each container instance pulls the image from the registry before it starts a container.
+
+With Fargate, the container instances disappear from your view. AWS supplies the compute, and everything else stays the same.
+
+#### The order you do things in
+
+![Amazon ECS application lifecycle: an Amazon ECR image feeds a task definition. The application is deployed as an Amazon ECS task or service onto capacity (Fargate, on-premises servers, or EC2 instances), and then you monitor the application.](../images/section2-ecs-lifecycle.png)
+
+*Source: AWS, Amazon ECS Developer Guide.*
+
+1. **Build and push the image** to Amazon ECR.
+2. **Define the application** in a task definition: which image, how much CPU and memory, which ports.
+3. **Deploy it** as a standalone task or as a service, onto capacity: Fargate, EC2 instances, or your own on-premises servers.
+4. **Monitor it**, for example with Amazon CloudWatch Logs.
+
+---
+
+### 2. Words to know
+
+| Term | Plain meaning |
+|:---|:---|
+| Container image | A packaged app with its code, runtime, libraries, and settings. See [images in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_01_Introduction.md). |
+| Amazon ECR | AWS's private store for container images, organised into one repository per app. |
+| Amazon ECS | AWS's own container orchestrator. It has no extra charge; you pay for the compute. |
+| Cluster | A named, logical group of capacity in one Region where ECS runs tasks. |
+| Task definition | A saved recipe for a task: containers, images, CPU, memory, ports, network mode, roles. |
+| Task | One running copy of a task definition. It holds one container or a few that run together. |
+| Container | One running process from one image, inside a task. |
+| Service | An ECS setting that keeps a chosen number of tasks running and replaces any that stop. |
+| Capacity provider | The setting that tells ECS where compute comes from: an Auto Scaling group, Fargate, or Fargate Spot. |
+| Container instance | An EC2 instance that runs the ECS agent and is registered to a cluster. |
+| ECS container agent | A small program on each container instance that connects it to ECS and starts or stops containers. |
+| AWS Fargate | A way to run tasks where AWS manages the compute, so you never patch or scale EC2 instances. |
+| Network mode | The task definition setting that decides how containers get network access: `bridge`, `awsvpc`, `host`, or `none`. |
+| Elastic network interface (ENI) | A virtual network interface in a VPC. It holds a private IP address and security groups. |
+| Security group | A set of rules that acts as a virtual firewall for one resource, such as an EC2 instance or a task's ENI. |
+| Desired status / last status | What you asked ECS for (such as `RUNNING`) versus what is true right now (such as `PENDING`). |
+
+---
+
+### 3. The building blocks, one at a time
+
+**Important:** The task definition and the task are easy to mix up. The task definition is the recipe; a task is one meal cooked from it. One task definition can produce hundreds of tasks.
+
+#### How the pieces nest
+
+```mermaid
+flowchart TD
+    R["Amazon ECR repository<br/>stores the image"]
+    TD["Task definition<br/>the recipe (WebServers:1)"]
+    subgraph C["ECS cluster (one Region)"]
+        S["Service<br/>keeps 2 tasks running"]
+        subgraph T1["Task 1"]
+            C1["Container: nginx"]
+        end
+        subgraph T2["Task 2"]
+            C2["Container: nginx"]
+        end
+    end
+    TD -->|"is used by"| S
+    S -->|"starts and replaces"| T1
+    S -->|"starts and replaces"| T2
+    R -->|"image pulled when a task starts"| C1
+    R -->|"image pulled when a task starts"| C2
+    style C fill:#1f3a5f,stroke:#6fa8dc,color:#ffffff
+    style T1 fill:#2d4a2d,stroke:#93c47d,color:#ffffff
+    style T2 fill:#2d4a2d,stroke:#93c47d,color:#ffffff
+```
+
+#### Container image and Amazon ECR
+
+ECR's job is to store your images privately, so every host can pull them.
+
+- One **repository** per app, such as `my-web-api`, in one account and Region.
+- **Tags** label versions, such as `1.0`. *Tag immutability* stops anyone from pushing a new image under an existing tag.
+- Images are always encrypted at rest. **IAM policies** decide who may push and pull.
+- **Lifecycle policies** delete old images automatically, such as "keep the last 10".
+- To push: log Docker in with `aws ecr get-login-password`, tag the image with the repository address, and run `docker push`.
+
+More in [Lesson 8](08-ec2-container-hosts.md).
+
+#### Cluster
+
+A cluster's job is to group capacity under one name. It is a logical boundary, not a piece of hardware. One cluster can hold EC2 capacity and Fargate capacity at the same time, but each service uses only one kind.
+
+#### Task definition, task, container, service
+
+These four are covered in detail in sections 4 and 5 below.
+
+---
+
+### 4. Task definitions
+
+A task definition's job is to describe your app once, so ECS can start identical copies of it.
+
+#### The important settings
+
+| Setting | What it means | Example |
+|:---|:---|:---|
+| Family | The task definition's name. | `WebServers` |
+| Revision | Each save makes a new numbered version. You never edit an old revision. | `WebServers:1`, `WebServers:2` |
+| Launch type compatibility | Where it may run: EC2, Fargate, or both. | `EC2` |
+| Network mode | How containers get network access (section 9). | `bridge` or `awsvpc` |
+| Task size | CPU and memory reserved for the whole task. 1 vCPU equals 1024 CPU units. | 256 CPU units, 256 MiB |
+| Task role | An IAM role that lets your app's code call AWS services, such as Amazon S3. | None, if the app calls no AWS service |
+| Task execution role | An IAM role that lets ECS pull a private ECR image and send logs to CloudWatch on the task's behalf. | `ecsTaskExecutionRole` |
+| Container definitions | One entry per container: name, image, ports, memory limits, and whether it is essential. | `WebServerContainer`, `nginx:latest` |
+
+#### Container settings that matter
+
+- **Essential.** If an essential container stops, ECS stops the whole task. Mark helper containers as not essential if the task can live without them.
+- **Port mappings.** Which container port to open, and in `bridge` mode, which host port to link it to.
+- **`stopTimeout`.** How many seconds ECS waits after `SIGTERM` before it sends `SIGKILL`. The default is 30.
+
+#### Memory: hard limit and soft limit
+
+| | Hard limit (`memory`) | Soft limit (`memoryReservation`) |
+|:---|:---|:---|
+| What it is | The most the container may ever use | The amount ECS reserves on the host when placing the task |
+| If the container uses more | The Linux kernel kills it (an out-of-memory kill) | Nothing, while the host has free memory |
+| Use it when | A memory leak must never starve other tasks | The app usually needs little but sometimes bursts |
+
+#### An example task definition
+
+You write this JSON file and the AWS CLI sends it to ECS.
+
+```jsonc
+{
+  "family": "WebServers",                     // the name; ECS adds the revision number
+  "requiresCompatibilities": ["EC2"],         // may run only on EC2 container instances
+  "networkMode": "bridge",                    // containers share the host's IP address
+  "cpu": "256",                               // 0.25 vCPU for the whole task
+  "memory": "256",                            // 256 MiB for the whole task
+  "containerDefinitions": [
+    {
+      "name": "WebServerContainer",
+      "image": "nginx:latest",                // pulled from Docker Hub when the task starts
+      "essential": true,                      // if this container stops, the task stops
+      "portMappings": [
+        { "containerPort": 80, "hostPort": 80, "protocol": "tcp" }   // static mapping, like docker run -p 80:80
+      ]
+    }
+  ]
+}
+```
+
+The comments are for reading only. Real JSON does not allow comments, so remove them before you save `webservers-taskdef.json`.
+
+```powershell
+# Save the recipe in ECS in Oregon; ECS replies with the new revision, such as WebServers:1
+aws ecs register-task-definition --region us-west-2 `
+  --cli-input-json file://webservers-taskdef.json   # read every setting from the JSON file
+```
+
+**Important:** On Fargate, task size must be one of AWS's fixed CPU and memory pairs. The smallest is 0.25 vCPU with 512 MiB, so the 256 MiB example above works on EC2 but is rejected on Fargate.
+
+More in [Lesson 11](11-launch-web-server-as-a-task.md).
+
+---
+
+### 5. Tasks and services
+
+#### Several containers in one task
+
+A task can hold several containers that belong together, such as `nginx` plus a small container that ships its logs (a *sidecar*).
+
+- Put containers in one task only if they start, stop, and scale together.
+- Size the task for all its containers added up.
+- Containers in the same task reach each other on `localhost`, and each must listen on a different port.
+
+#### Standalone task or service
+
+| | Standalone task (**Run new task**) | Service |
+|:---|:---|:---|
+| What it does | Starts tasks once | Keeps a chosen number of tasks (the *desired count*) running |
+| If a task stops | Nothing replaces it | ECS starts a replacement |
+| Registers with a load balancer | Never | Yes, when you name a target group |
+| Use it when | A one-off job, a test, or a batch run | A website or API that must always be up |
+
+#### Desired state
+
+ECS is *declarative*: you say what you want, and ECS keeps working to make it true. Each task shows a **desired status** (what you asked for) and a **last status** (what is true now).
+
+A task moves through these states:
+
+```mermaid
+flowchart LR
+    A[PROVISIONING] --> B[PENDING] --> C[ACTIVATING] --> D[RUNNING]
+    D --> E[DEACTIVATING] --> F[STOPPING] --> G[DEPROVISIONING] --> H[STOPPED]
+```
+
+- `PROVISIONING`: ECS is getting capacity ready, such as an ENI or a new EC2 instance.
+- `PENDING`: the agent is pulling the image and creating the containers.
+- `RUNNING`: the containers are up.
+
+---
+
+### 6. Where tasks run: EC2 or Fargate
+
+There are two separate choices. The **orchestrator** decides what runs: Amazon ECS or Amazon Elastic Kubernetes Service (EKS). The **compute** is where it runs: EC2 instances or Fargate. Either orchestrator can use either kind of compute.
+
+#### Who looks after what
+
+| Job | ECS on EC2 | ECS on Fargate |
+|:---|:---|:---|
+| Place tasks, keep the count, replace failed tasks | ECS | ECS |
+| Choose instance types and the number of instances | You (or managed scaling) | AWS |
+| Patch the OS, update Docker and the ECS agent | You, by moving to a newer ECS-optimized AMI | AWS |
+
+*ECS Managed Instances* sits in between: you get EC2 instance types, such as GPU instances, but AWS provisions, patches, and scales them.
+
+#### EC2 versus Fargate
+
+| | ECS on EC2 | ECS on Fargate |
+|:---|:---|:---|
+| What you size | The instance type and the number of instances | CPU and memory per task, from a fixed menu |
+| Network mode | `bridge`, `awsvpc`, `host`, or `none` | `awsvpc` only |
+| You pay for | Each instance per second, busy or idle | Each task's CPU and memory per second, from the start of the image download. Minimum 1 minute. |
+| GPUs, SSH to the host, custom AMIs | Yes | No |
+| Use it when | Load is steady and fills the instances, or you need GPUs or host access | You want no server work, or load goes up and down |
+
+Each Fargate task gets 20 GiB of temporary disk (up to 200 GiB for a fee) and never shares a kernel with another task.
+
+#### Paying less
+
+| Option | Saving | The catch | Use it when |
+|:---|:---|:---|:---|
+| Fargate Spot | Up to 70% | AWS can stop the task after a two-minute warning. Linux only. | The task can stop and restart safely |
+| Compute Savings Plan | Up to 50% on Fargate, up to 66% on EC2 | You promise an hourly spend for 1 or 3 years | The app will run for years |
+
+When AWS takes Fargate Spot capacity back, ECS first sends the container `SIGTERM`. It waits up to `stopTimeout` seconds, then sends `SIGKILL`. Set `stopTimeout` to 120 to use the full two minutes. Build Spot tasks to save progress as they go and to be safe to repeat.
+
+#### Splitting a service between FARGATE and FARGATE_SPOT
+
+A *capacity provider strategy* splits a service's tasks across providers. `base` is how many tasks go to one provider first. `weight` shares out the rest.
+
+For example, 10 tasks with `base` 2 on `FARGATE`, and weight 1 on each provider, become 6 on `FARGATE` and 4 on `FARGATE_SPOT`.
+
+**Warning:** `aws ecs put-cluster-capacity-providers` replaces the cluster's whole list of providers. Any provider you leave out is removed.
+
+More in [Lesson 7](07-intro-to-fargate.md).
+
+---
+
+### 7. Running your own EC2 capacity
+
+#### What a container instance needs
+
+1. **An AMI with Docker and the ECS agent.** Use the Amazon Linux 2023 ECS-optimized AMI.
+2. **The cluster name.** The agent reads `ECS_CLUSTER` from `/etc/ecs/ecs.config` to know which cluster to join.
+3. **An instance role.** The `ecsInstanceRole` role, with the `AmazonEC2ContainerServiceforEC2Role` policy, lets the agent call ECS and pull from ECR.
+4. **A way out to AWS.** The agent must reach the ECS endpoint, and Docker must reach ECR (section 8).
+
+If any one is missing, the instance starts but never appears in the cluster.
+
+#### Who does what on EC2
+
+| Job | Who does it |
+|:---|:---|
+| Choose an instance for each task, replace failed tasks | ECS |
+| Replace a failed EC2 instance, add instances when busy | The Auto Scaling group |
+| Patch the OS, update Docker and the agent | You |
+
+#### The Auto Scaling group's three numbers
+
+| Number | Meaning |
+|:---|:---|
+| Minimum | The group never runs fewer instances than this. |
+| Desired | How many instances the group runs right now. It must sit between minimum and maximum. |
+| Maximum | The group never runs more instances than this. |
+
+#### Managed scaling
+
+- With *managed scaling* on, ECS changes the group's **desired** number. It never changes the minimum or maximum.
+- *Target capacity* (1 to 100 percent, default 100) is how full ECS keeps the instances. 80 keeps 20 percent spare room.
+- ECS publishes the CloudWatch metric `CapacityProviderReservation` to drive the scaling.
+- *Managed termination protection* stops scale-in from removing an instance that still runs tasks.
+
+#### Scaling to zero
+
+Set the group's minimum to 0 so idle hosts can be removed. When tasks arrive later:
+
+- Started with the cluster's **capacity provider strategy**, tasks wait in `PROVISIONING` while ECS starts hosts (from zero, it starts two first).
+- Started with **launch type EC2**, nothing starts hosts and the tasks cannot be placed.
+
+#### Launch template versions
+
+The launch template is the recipe the Auto Scaling group uses to start instances: AMI, instance type, role, and disk. Each save adds a numbered version. The group reads the template only when it launches an instance. Running instances keep their old settings until they are replaced, for example by an *instance refresh*.
+
+More in [Lesson 6](06-intro-to-ecs.md), [Lesson 8](08-ec2-container-hosts.md), [Lesson 10](10-create-an-ecs-cluster.md), and [Lesson 12](12-modify-an-ecs-cluster.md).
+
+---
+
+### 8. The VPC around the cluster
+
+The goal is simple. Users reach the app only through a load balancer. The container instances stay hidden, but can still call out to AWS.
+
+#### The layout used in this section
+
+| Subnet | Range | Route for `0.0.0.0/0` | What runs there |
+|:---|:---|:---|:---|
+| PublicSubnet1 (AZ 1) | `10.0.0.0/24` | Internet gateway | Load balancer, NAT gateway |
+| PublicSubnet2 (AZ 2) | `10.0.1.0/24` | Internet gateway | Load balancer |
+| PrivateSubnet1 (AZ 1) | `10.0.2.0/24` | NAT gateway | Container instances or tasks |
+| PrivateSubnet2 (AZ 2) | `10.0.3.0/24` | NAT gateway | Container instances or tasks |
+
+The VPC is `10.0.0.0/16`. Every route table also has the automatic `local` route, so all subnets can reach each other. AWS CloudFormation builds the whole network from one template file as one *stack*, and deleting the stack removes it all.
+
+#### The VPC components
+
+| Component | Its job |
+|:---|:---|
+| Route table | Tells traffic leaving a subnet where to go next. It never lets traffic in. |
+| Internet gateway | Connects the VPC to the internet, both ways. Free. |
+| NAT gateway | Lets private instances call out over IPv4. Nobody outside can start a connection in. |
+| Security group | Rules for one resource. Stateful: replies are allowed back automatically. |
+| Network ACL | Rules for a whole subnet. Stateless: replies must be allowed too. |
+| VPC endpoint | A private link to one AWS service, such as ECR, with no internet path. |
+
+#### What makes something reachable from the internet
+
+All four must be true:
+
+1. The VPC has an internet gateway attached.
+2. The subnet's route table sends `0.0.0.0/0` to that internet gateway.
+3. The resource has a public IPv4 address or an Elastic IP address.
+4. Its security group and network ACL allow the traffic.
+
+#### Why the container instances need a way out
+
+| Who | Must reach | Why |
+|:---|:---|:---|
+| The ECS agent | Amazon ECS | Register the host, report tasks, receive start and stop orders |
+| The agent and Docker | Amazon ECR | Pull images |
+| Your app | Services such as Amazon S3 or DynamoDB | Read and write data |
+
+#### When to use each way out
+
+| Choice | Use it when |
+|:---|:---|
+| Public subnet with a public IP | A quick test where security does not matter |
+| Private subnet with a NAT gateway | The normal setup: hosts hidden, simple to run |
+| Private subnet with VPC endpoints | Traffic must never touch the internet, or NAT data costs are high |
+
+More in [Lesson 9](09-configure-vpc-and-networking.md) and [Lesson 9a](09a-vpc-traffic-flows.md).
+
+---
+
+### 9. Network modes: bridge and awsvpc
+
+**Important:** The network mode is set in the task definition, not on the cluster. Fargate supports only `awsvpc`.
+
+#### bridge mode
+
+In `bridge` mode, every container on a host shares the host's one IP address and its security group. Docker's bridge network inside the host passes traffic from a **host port** to a **container port**.
+
+| | Static port mapping | Dynamic port mapping |
+|:---|:---|:---|
+| Host port in the task definition | A fixed number, such as `80` | `0`, or left out |
+| Copies of the task per host | One | Many, each on a different host port |
+| How clients find a copy | The host's IP address and the fixed port | A load balancer that the ECS service keeps up to date |
+| Use it when | One copy per host is enough, or for a quick test | Many copies share a host behind a load balancer |
+
+Facts to remember about dynamic ports:
+
+- Docker picks a free port from the host's *ephemeral port range*, usually 32768 to 60999 on Linux.
+- Ports 22, 2375, 2376, and 51678 to 51680 are reserved on every host.
+- The target group uses target type `instance` (instance ID plus host port).
+- The hosts' security group must allow the ephemeral range from the load balancer's security group.
+- When a task stops, the load balancer drains it for the deregistration delay (300 seconds by default).
+
+#### awsvpc mode
+
+In `awsvpc` mode, ECS gives each task its own ENI. The ENI holds a private IP address from the subnet and up to 5 security groups.
+
+- Every task can listen on the same port, such as 80, because each has its own address. No port mapping is needed.
+- All containers in one task share that ENI. Each container needs its own port.
+- The target group must use target type `ip`.
+- ECS creates and deletes the task ENI. You cannot detach or change it.
+
+#### bridge versus awsvpc
+
+| | `bridge` mode | `awsvpc` mode |
+|:---|:---|:---|
+| IP address | The host's, shared | One per task |
+| Security groups | The host's, shared | Per task |
+| Port mapping | Needed | Not needed |
+| Load balancer target type | `instance` | `ip` |
+| Launch types | EC2 only | EC2 and Fargate |
+| Use it when | Many small tasks per host can share security group rules | Tasks need their own security groups, or run on Fargate |
+
+#### The two limits of awsvpc on EC2
+
+| Limit | What it means | Fix |
+|:---|:---|:---|
+| ENIs per instance | Each instance type allows a fixed number of ENIs, and the host uses one. A `t3.medium` allows 3, so it runs only 2 `awsvpc` tasks. | A larger instance type, or *ENI trunking* (`awsvpcTrunking`), for example 2 to 10 tasks on an `m5.large`. The `t3` family does not support trunking. |
+| IP addresses per subnet | Each task uses one address. AWS reserves 5 per subnet, so a `/24` has 251 usable. | Size subnets for the most tasks you expect |
+
+#### How awsvpc tasks reach the internet
+
+| Launch type | How | Who pulls the image |
+|:---|:---|:---|
+| EC2 | Private subnet with a NAT gateway. Task ENIs never get public IPs. | The host, through its own ENI |
+| Fargate | A public IP in a public subnet, or a private subnet with a NAT gateway | The task, through its own ENI |
+
+More in [Lesson 11](11-launch-web-server-as-a-task.md), [Lesson 13](13-ecs-bridge-networks.md), and [Lesson 14](14-ecs-awsvpc-networks.md).
+
+---
+
+### 10. Follow one request from a user to a container
+
+This trace shows a service in `bridge` mode with dynamic port mapping, behind an Application Load Balancer (ALB).
+
+#### Let's follow what happens when the task starts
+
+1. **The ECS service** asks for a task. ECS chooses a container instance with enough free CPU and memory.
+2. **The ECS agent** on that instance pulls the image from ECR, through the NAT gateway.
+3. **Docker** starts the container and picks a free host port, such as 32770.
+4. **The agent** reports that network binding to ECS.
+5. **The ECS service** registers the instance ID and port 32770 in the ALB's target group.
+6. **The ALB** health-checks port 32770. Once the target is healthy, it starts sending requests.
+
+#### Let's follow a user's request
+
+```mermaid
+sequenceDiagram
+    participant U as User's browser
+    participant IGW as Internet gateway
+    participant ALB as Application Load Balancer<br/>(public subnets)
+    participant H as Container instance<br/>(private subnet, port 32770)
+    participant C as Container<br/>(port 80)
+    U->>IGW: GET http://shop.example.com
+    IGW->>ALB: Delivers to the ALB's private address
+    ALB->>H: Forwards to a healthy target, host port 32770
+    H->>C: Docker bridge passes port 32770 to port 80
+    C-->>U: The reply returns the same way
+```
+
+In `awsvpc` mode, there is no host port and no Docker bridge step. The ALB sends the request straight to the task's own IP address and port 80.
+
+---
+
+### 11. Docker ideas and their ECS equivalents
+
+| Docker | ECS | Use the ECS version when |
+|:---|:---|:---|
+| `docker run nginx` | Run a standalone task | A one-off job or a test |
+| `docker run --restart always` | A service with a desired count | The app must always be up, on many hosts |
+| `docker run -p 80:80` ([port mapping](https://github.com/nirajp82/DockerAndKubernetes/blob/main/03_DockerRun/02_PortMapping.md)) | `portMappings` in the task definition | Always, because the task definition replaces the command line |
+| `docker run --memory` | The container's hard limit, `memory` | A container must never use more than a set amount |
+| A Docker Compose file with several services | One task definition with several containers | The containers start, stop, and scale together |
+| Docker Hub | Amazon ECR | You want private images with IAM access control |
+| `docker stop` (sends `SIGTERM`) | Stopping a task, or a Fargate Spot interruption | The app must shut down cleanly |
+
+---
+
+### 12. Common mix-ups
+
+| Wrong idea | What really happens |
+|:---|:---|
+| "A task definition is a running app." | It is only a recipe. A task is a running copy of it. |
+| "ECS restarts my task if it stops." | Only a service does. A standalone task stays stopped. |
+| "With ECS, we no longer look after servers." | Only with Fargate or ECS Managed Instances. On EC2, you still patch and size instances. |
+| "Fargate is always cheaper." | No. EC2 is often cheaper for steady load that keeps instances busy. |
+| "`0.0.0.0/0` to the internet gateway lets the internet in." | A route only sends traffic out. Inbound also needs a public IP and allowing rules. |
+| "Changing the launch template changes my running hosts." | Only new instances use it. Replace running hosts with an instance refresh. |
+| "Two tasks on one host can both use host port 80." | Only one can. Use dynamic ports or `awsvpc` mode. |
+| "Lowering ECS desired count to 0 stops paying for hosts." | Hosts are counted by the Auto Scaling group, not by ECS. Set the group's minimum to 0 too. |
+
+---
+
+### 13. When something goes wrong
+
+| Symptom | Likely cause | Fix |
+|:---|:---|:---|
+| A new EC2 instance never appears in the cluster | The agent cannot register | Check `ECS_CLUSTER` in `/etc/ecs/ecs.config`, the `ecsInstanceRole` role, and the private subnet's route to the NAT gateway |
+| A second copy of a task stays `PENDING` | A static host port is already taken on every host | Set the host port to 0, use `awsvpc`, or add hosts |
+| A third `awsvpc` task stays `PENDING` with free CPU and memory | The host ran out of ENIs | Use a larger instance type, turn on ENI trunking, or add hosts |
+| A task waits in `PROVISIONING` on an empty cluster | ECS is starting hosts through managed scaling | Wait a few minutes; this is normal |
+| The task cannot be placed on an empty cluster | It was started with launch type EC2, which skips capacity providers | Start it with the cluster's capacity provider strategy |
+| A target group for `awsvpc` tasks stays empty | It was created with target type `instance` | Recreate it with target type `ip` |
+| A task stopped and nobody restarted it | It was a standalone task | Run it as a service |
+| A container keeps getting killed | It used more than its hard memory limit | Raise the limit, or fix the memory leak |
+
+---
+
+### 14. Cost and cleanup
+
+| Resource | Rough cost in `us-west-2` | How to stop paying |
+|:---|:---|:---|
+| NAT gateway | About $0.045 per hour, plus $0.045 per GB, plus $0.005 per hour for its public IP | Delete the `ECSDemo` CloudFormation stack |
+| Two `t3.large` container instances | About $4 per day, plus disks | Set the Auto Scaling group's desired and minimum to 0, or delete the cluster |
+| Two `t3.medium` container instances | About $2 per day | Same as above |
+| A test EC2 instance with a public IPv4 address | Charged per hour while running | Terminate it |
+| Fargate tasks | Per second for CPU and memory while running | Stop the tasks, or set the service's desired count to 0 |
+| Amazon ECS itself, internet gateway | Free | Nothing to do |
+
+**Warning:** The NAT gateway bills every hour even when nothing uses it. After practice, stop all tasks, scale the Auto Scaling group to 0, and delete the `ECSDemo` stack.
+
+---
+
+### 15. Lessons in this section
+
+| # | Lesson | One-line reminder |
+|:---:|:---|:---|
+| 6 | [Intro to ECS](06-intro-to-ecs.md) | ECS is AWS's orchestrator; the pieces of ECS on EC2 and who does what |
+| 7 | [Intro to Fargate](07-intro-to-fargate.md) | ECS versus EKS, EC2 versus Fargate, Fargate Spot, and saving money |
+| 8 | [EC2 Container Hosts](08-ec2-container-hosts.md) | Amazon ECR, container instances, and the ECS agent |
+| 9 | [Configure VPC and Networking](09-configure-vpc-and-networking.md) | The `ECSDemo` VPC built with CloudFormation |
+| 9a | [How traffic moves in a VPC](09a-vpc-traffic-flows.md) | Route tables, gateways, security groups, and network ACLs |
+| 10 | [Create an ECS Cluster](10-create-an-ecs-cluster.md) | Every setting on the Create cluster page and what it builds |
+| 11 | [Launch Web Server as a Task](11-launch-web-server-as-a-task.md) | Task definitions, memory limits, running a task, and desired state |
+| 12 | [Modify an ECS Cluster](12-modify-an-ecs-cluster.md) | Scaling to zero, launch template versions, and capacity providers |
+| 13 | [ECS Bridge Networks](13-ecs-bridge-networks.md) | Static and dynamic port mapping, and how the load balancer finds tasks |
+| 14 | [ECS AWSVPC Networks](14-ecs-awsvpc-networks.md) | One ENI per task, its limits, and how tasks reach the internet |
+
+---
+
+| Previous | Course | Lessons |
+|:---|:---:|---:|
+| [← Section 1 lessons](../01-introduction/05-intro-to-containers.md) | [Course index](../README.md) | [First lesson: Intro to ECS →](06-intro-to-ecs.md) |

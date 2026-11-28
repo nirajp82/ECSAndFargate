@@ -31,6 +31,8 @@ These are my plain-English notes for each lesson. `CLAUDE.md` holds the rules fo
 
 #### Section 2: ECS
 
+Quick refresher for the whole section: [Section 2 refresher](02-ecs/README.md)
+
 | # | Lesson | Notes | Status |
 |:---:|:---|:---|:---:|
 | 6 | Intro to ECS | [06-intro-to-ecs.md](02-ecs/06-intro-to-ecs.md) | Done |
