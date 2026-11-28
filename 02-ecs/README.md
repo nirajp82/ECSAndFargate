@@ -1,6 +1,6 @@
 # Section 2 — ECS: refresher
 
-**Course:** [ECS and Fargate](https://www.udemy.com/course/ecsandfargate/) &nbsp;·&nbsp; **Section 2:** ECS &nbsp;·&nbsp; **Covers:** Lessons 6 to 14
+**Course:** [ECS and Fargate](https://www.udemy.com/course/ecsandfargate/) &nbsp;·&nbsp; **Section 2:** ECS &nbsp;·&nbsp; **Covers:** Lessons 6 to 15
 
 | Previous | Course | Lessons |
 |:---|:---:|---:|
@@ -88,9 +88,12 @@ The terms are grouped by topic. Each one is used somewhere on this page.
 | Container | One running process from one image, inside a task. |
 | Essential container | A container whose stop makes ECS stop the whole task. |
 | Sidecar | A small helper container that runs beside the main container in the same task, such as a log shipper. |
+| `dependsOn` | A container setting that makes one container wait for another, for example until it has started or is healthy. |
+| Reservation and limit | A reservation sets CPU or memory aside on a host for a task, used or not. A limit is the most a task or container may use. |
 | ECS service | A supervisor inside a cluster that keeps a chosen number of tasks running and replaces any that stop. It is not your app. |
 | Desired count | The number of tasks an ECS service keeps running. |
-| Standalone task | A task started with **Run task**. No ECS service watches it, so nothing replaces it when it stops. |
+| Standalone task | A task started with **Run task**, or on a timetable as a scheduled task. No ECS service watches it, so nothing replaces it when it stops. |
+| Tag propagation | An ECS service setting (`propagateTags`) that copies the service's or task definition's tags onto every task it starts. |
 | Desired status / last status | What you asked ECS for (such as `RUNNING`) versus what is true right now (such as `PENDING`). |
 
 #### Where tasks run
@@ -368,6 +371,15 @@ A task definition's job is to describe your app once, so ECS can start identical
 | If the container uses more | The Linux kernel kills it (an out-of-memory kill) | Nothing, while the host has free memory |
 | Use it when | A memory leak must never starve other tasks | The app usually needs little but sometimes bursts |
 
+#### CPU: reservation and limit
+
+| Setting | Kind | What happens at the edge |
+|:---|:---|:---|
+| Container `cpu` | Reservation | On Linux, the container may use spare CPU above it. When CPU is busy, it still gets at least its share. |
+| Task-level `cpu` | Limit | The task can never use more, even if the host is idle. |
+
+**Important:** ECS counts a task's reservations as taken on the host, even while the containers sit idle. On Fargate, you pay for the task size you choose, not for what the containers use. So right-size: load test the app, watch its real use in Amazon CloudWatch, then set the size a little above the busiest point.
+
 #### An example task definition
 
 You write this JSON file and the AWS CLI sends it to ECS.
@@ -402,7 +414,7 @@ aws ecs register-task-definition --region us-west-2 `
 
 **Important:** On Fargate, task size must be one of AWS's fixed CPU and memory pairs. The smallest is 0.25 vCPU with 512 MiB, so the 256 MiB example above works on EC2 but is rejected on Fargate.
 
-More in [Lesson 11](11-launch-web-server-as-a-task.md).
+More in [Lesson 11](11-launch-web-server-as-a-task.md) and [Lesson 15](15-ecs-tasks-and-services.md#1-how-big-should-a-task-be).
 
 ---
 
@@ -412,7 +424,10 @@ More in [Lesson 11](11-launch-web-server-as-a-task.md).
 
 A task can hold several containers that belong together, such as `nginx` plus a small container that ships its logs (a *sidecar*).
 
-- Put containers in one task only if they start, stop, and scale together.
+- **Give each part of the app its own task definition.** Every new task starts every container in its task definition. If nginx and an API share one, adding nginx copies also adds API copies you do not need.
+- Put containers in one task only when all four tests pass: they share a lifecycle, must run on the same host (for example, they talk over `localhost`), share resources, and share data volumes.
+- `dependsOn` sets the start order inside one task. Its conditions are `START`, `HEALTHY`, `COMPLETE`, and `SUCCESS`.
+- All containers in a task share one task role. Separate task definitions let each part have its own role, with only the permissions it needs (*least privilege*).
 - **The task size is one shared budget for all its containers.** The task's CPU and memory are not given to each container separately; every container in the task draws from the same pool. So add up what each container needs, and set the task size to at least that total.
 
   For example, a `WebShop` task runs two containers:
@@ -435,7 +450,17 @@ A task can hold several containers that belong together, such as `nginx` plus a 
 | What it does | Starts tasks once | Keeps a chosen number of tasks (the *desired count*) running |
 | If a task stops | Nothing replaces it | ECS starts a replacement |
 | Registers with a load balancer | Never | Yes, when you name a target group |
+| Scaling | You start more by hand | Service Auto Scaling changes the desired count |
+| Tags | You tag each task yourself | `propagateTags` copies tags onto every task |
 | Use it when | A one-off job, a test, or a batch run | A website or API that must always be up |
+
+#### Tags for cost reports
+
+1. Tag the service, such as `team=checkout`, and set `propagateTags` to `SERVICE` so every task gets the tag. `enableECSManagedTags` also adds `aws:ecs:clusterName` and `aws:ecs:serviceName`.
+2. In the AWS Billing and Cost Management console, activate `team` as a cost allocation tag. Reports include it only from that day on.
+3. In AWS Cost Explorer, group costs by `team`. On EC2, also turn on split cost allocation data, because AWS bills the instances, not the tasks.
+
+More in [Lesson 15](15-ecs-tasks-and-services.md).
 
 #### Desired state
 
@@ -720,6 +745,8 @@ In `awsvpc` mode, there is no host port and no Docker bridge step. The ALB sends
 |:---|:---|
 | "A task definition is a running app." | It is only a recipe. A task is a running copy of it. |
 | "ECS restarts my task if it stops." | Only a service does. A standalone task stays stopped. |
+| "Putting the whole app in one task definition makes scaling easier." | Every new task starts every container, so one part cannot scale alone. Use one task definition per part, plus sidecars. |
+| "An idle task does not use any host capacity." | ECS counts its reservation as taken on the host, whether the containers use it or not. |
 | "With ECS, we no longer look after servers." | Only with Fargate or ECS Managed Instances. On EC2, you still patch and size instances. |
 | "Fargate is always cheaper." | No. EC2 is often cheaper for steady load that keeps instances busy. |
 | "`0.0.0.0/0` to the internet gateway lets the internet in." | A route only sends traffic out. Inbound also needs a public IP and allowing rules. |
@@ -752,7 +779,7 @@ In `awsvpc` mode, there is no host port and no Docker bridge step. The ALB sends
 | Two `t3.large` container instances | About $4 per day, plus disks | Set the Auto Scaling group's desired and minimum to 0, or delete the cluster |
 | Two `t3.medium` container instances | About $2 per day | Same as above |
 | A test EC2 instance with a public IPv4 address | Charged per hour while running | Terminate it |
-| Fargate tasks | Per second for CPU and memory while running | Stop the tasks, or set the service's desired count to 0 |
+| Fargate tasks | Per second for the task size you chose, while running, with a one-minute minimum | Stop the tasks, or set the service's desired count to 0 |
 | Amazon ECS itself, internet gateway | Free | Nothing to do |
 
 **Warning:** The NAT gateway bills every hour even when nothing uses it. After practice, stop all tasks, scale the Auto Scaling group to 0, and delete the `ECSDemo` stack.
@@ -773,6 +800,7 @@ In `awsvpc` mode, there is no host port and no Docker bridge step. The ALB sends
 | 12 | [Modify an ECS Cluster](12-modify-an-ecs-cluster.md) | Scaling to zero, launch template versions, and capacity providers |
 | 13 | [ECS Bridge Networks](13-ecs-bridge-networks.md) | Static and dynamic port mapping, and how the load balancer finds tasks |
 | 14 | [ECS AWSVPC Networks](14-ecs-awsvpc-networks.md) | One ENI per task, its limits, and how tasks reach the internet |
+| 15 | [ECS Tasks and Services](15-ecs-tasks-and-services.md) | Task size, reservations and limits, sidecars, task roles, services, and tags for cost reports |
 
 ---
 
