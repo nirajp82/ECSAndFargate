@@ -74,7 +74,7 @@ With Fargate, the container instances disappear from your view. AWS supplies the
 | Container image | A packaged app with its code, runtime, libraries, and settings. See [images in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_01_Introduction.md). |
 | Amazon ECR | AWS's private store for container images, organised into one repository per app. |
 | Amazon ECS | AWS's own container orchestrator. It has no extra charge; you pay for the compute. |
-| Cluster | A named, logical group of capacity in one Region where ECS runs tasks. |
+| Cluster | A named, logical grouping of tasks and services, plus the capacity they run on, in one Region. It is a label, not hardware (section 3). |
 | Task definition | A saved recipe for a task: containers, images, CPU, memory, ports, network mode, roles. |
 | Task | One running copy of a task definition. It holds one container or a few that run together. |
 | Container | One running process from one image, inside a task. |
@@ -133,7 +133,66 @@ More in [Lesson 8](08-ec2-container-hosts.md).
 
 #### Cluster
 
-A cluster's job is to group capacity under one name. It is a logical boundary, not a piece of hardware. One cluster can hold EC2 capacity and Fargate capacity at the same time, but each service uses only one kind.
+A cluster's job is to group your tasks and services, and the capacity they run on, under one name. AWS defines it as "a logical grouping of tasks or services that provides the infrastructure capacity for your containerized applications".
+
+Think of a cluster as a named project folder. The folder itself is empty and costs nothing. What matters, and what you pay for, is what you put inside it.
+
+**Important:** A cluster is not hardware and not a network. Creating the `ECSDemo` cluster starts no EC2 instances by itself. Instances appear only when an Auto Scaling group or a task asks for them.
+
+##### What a cluster holds
+
+| Part | What it is | Example |
+|:---|:---|:---|
+| Capacity | Where tasks run: container instances (EC2), ECS Managed Instances, Fargate, or external instances (your own on-premises servers, using ECS Anywhere) | Two `t3.large` container instances |
+| Capacity providers | The links to that capacity: an Auto Scaling group, Managed Instances, or the built-in `FARGATE` and `FARGATE_SPOT` | `FARGATE` and an Auto Scaling group provider |
+| Default capacity provider strategy | Which providers ECS uses when a task or service names neither a launch type nor its own strategy | `base` 2 on `FARGATE`, weight 1 on each |
+| Services and tasks | The work running in the cluster | The `WebServers` tasks |
+| Network | The VPC and subnets where tasks and services run. You choose them per service or task, or through the container instances' subnets. | The `ECSDemo` VPC's private subnets |
+| Monitoring (optional) | CloudWatch Container Insights, which collects cluster metrics and logs, at extra cost | CPU and memory per service |
+| Namespace (optional) | A Service Connect namespace, so services can call each other by short names | `shop.local` |
+
+##### Rules to remember
+
+- **One Region only.** A cluster in `us-west-2` cannot use instances or run tasks in `us-east-1`. It can span every Availability Zone in its Region.
+- **One cluster per instance.** An EC2 instance can be registered to only one cluster at a time. The ECS agent reads which one from `ECS_CLUSTER` in `/etc/ecs/ecs.config`. If that line is missing, the agent joins a cluster named `default`.
+- **Mixed capacity is allowed, mixed strategies are not.** One cluster can hold Fargate, Managed Instances, and EC2 capacity at once. One capacity provider strategy, however, can use only one of those kinds.
+- **Launch type EC2 skips the scaling.** A task started with launch type EC2 is not tracked by the Auto Scaling group's managed scaling. Use a capacity provider strategy when ECS should add instances.
+- **Access by cluster.** IAM policies can limit who may run or stop tasks in a given cluster.
+
+##### Cluster states
+
+| State | Meaning |
+|:---|:---|
+| `ACTIVE` | Ready to run tasks and accept container instances. |
+| `PROVISIONING` | Resources for its capacity providers are being created. |
+| `DEPROVISIONING` | Resources for its capacity providers are being deleted. |
+| `FAILED` | Resources for its capacity providers could not be created. |
+| `INACTIVE` | The cluster was deleted. It may stay visible for a while, but do not rely on it. |
+
+##### One cluster or several
+
+| Choice | Use it when | Example |
+|:---|:---|:---|
+| One cluster | A small team runs a few related services | `ECSDemo` for practice |
+| One cluster per environment | Test work must never touch production | `shop-dev`, `shop-test`, `shop-prod` |
+| One cluster per team | Teams need separate access rules and costs | `payments-prod`, `search-prod` |
+
+##### The same with the AWS CLI
+
+```powershell
+# Create an empty cluster named ECSDemo in Oregon. No EC2 instances start.
+aws ecs create-cluster --region us-west-2 --cluster-name ECSDemo
+
+# List every cluster in the Region (shows their ARNs, the full AWS names)
+aws ecs list-clusters --region us-west-2
+
+# Show the cluster's state and counts of running tasks and container instances
+aws ecs describe-clusters --region us-west-2 --clusters ECSDemo
+
+# Delete the cluster. First stop its tasks, delete its services,
+# and deregister or terminate its container instances.
+aws ecs delete-cluster --region us-west-2 --cluster ECSDemo
+```
 
 #### Task definition, task, container, service
 
@@ -217,7 +276,19 @@ More in [Lesson 11](11-launch-web-server-as-a-task.md).
 A task can hold several containers that belong together, such as `nginx` plus a small container that ships its logs (a *sidecar*).
 
 - Put containers in one task only if they start, stop, and scale together.
-- Size the task for all its containers added up.
+- **The task size is one shared budget for all its containers.** The task's CPU and memory are not given to each container separately; every container in the task draws from the same pool. So add up what each container needs, and set the task size to at least that total.
+
+  For example, a `WebShop` task runs two containers:
+
+  | Container | Needs |
+  |:---|:---|
+  | `nginx` | 0.125 vCPU (128 CPU units) and 128 MiB |
+  | Log shipper (sidecar) | 0.125 vCPU (128 CPU units) and 64 MiB |
+  | **Task size you set** | **At least 0.25 vCPU (256 CPU units) and 192 MiB** |
+
+  On EC2, you could set 256 CPU units and 256 MiB. On Fargate, you must pick the next allowed pair, 0.25 vCPU with 512 MiB.
+
+  **Important:** If you size the task for `nginx` alone, the log shipper has no room left. The two containers then fight over the same memory, and one of them can be killed.
 - Containers in the same task reach each other on `localhost`, and each must listen on a different port.
 
 #### Standalone task or service
