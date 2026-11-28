@@ -14,7 +14,7 @@
 |:---|:---|
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
-| [1. One network card for every task](#1-one-network-card-for-every-task) | The host's ENI, each task's ENI, and a security group per task |
+| [1. One network card for every task](#1-one-network-card-for-every-task) | The host's ENI, each task's ENI, a security group per task, and tasks with several containers |
 | [2. Traffic goes straight to the task](#2-traffic-goes-straight-to-the-task) | No port mapping, `ip` target groups, and why latency drops |
 | [3. The two limits: network cards and IP addresses](#3-the-two-limits-network-cards-and-ip-addresses) | ENIs per instance type, subnet addresses, and ENI trunking |
 | [4. How awsvpc tasks reach the internet](#4-how-awsvpc-tasks-reach-the-internet) | NAT gateway on EC2, public IP or NAT on Fargate |
@@ -37,6 +37,7 @@
 - Every task can listen on the same port, such as 80, because each task has a different IP address. No port mapping is needed.
 - Each task's ENI can have its own security groups, up to 5 per task.
 - ECS manages the task ENI. You cannot detach or change it yourself. It is deleted when the task stops.
+- All containers in one task share that one ENI and IP address. Each container must listen on a different port, and the port decides which container gets a request. Containers in the same task reach each other on `localhost`.
 
 #### Bridge mode versus awsvpc mode
 
@@ -96,6 +97,7 @@ VPC endpoints are the private alternative to a NAT gateway.
 | Elastic network interface (ENI) | A virtual network card in Amazon EC2. It holds a private IP address, and security groups attach to it. |
 | Primary ENI | The ENI an EC2 instance gets at launch. The host's own processes use it. |
 | Task ENI | An extra ENI that ECS creates for one `awsvpc` task and deletes when the task stops. |
+| Network namespace | A Linux feature that gives a group of processes its own private network: its own addresses, ports, and `localhost`. |
 | Security group | A firewall attached to an ENI. It says which traffic may come in and go out. |
 | Target group | The list of places an Application Load Balancer (ALB) sends traffic to. |
 | Target type `ip` | A target group whose entries are IP addresses, such as task ENIs. `awsvpc` tasks need this type. |
@@ -159,6 +161,34 @@ Your office computer opens the admin page at `10.0.2.52`, through your company's
 4. **The admin container** receives it on port 80 and answers. The reply leaves through the same ENI.
 
 If the same computer tried `10.0.2.51`, the web task's security group would drop the request at step 3.
+
+#### A task with several containers
+
+A task can hold more than one container, but it still gets only one ENI. All its containers share that ENI, its IP address, and its security groups.
+
+ECS puts every container in the task into one shared private network, called a *network namespace*. The containers behave like two programs on one computer: they share one address, and each one owns its own port.
+
+For example, a `WebShop` task runs two containers, with the task ENI `10.0.2.53`:
+
+| Container | Listens on | Reached from outside at |
+|:---|:---|:---|
+| `nginx`, the front end | Port 80 | `10.0.2.53:80` |
+| `MyWebApi`, a .NET API | Port 5000 | `10.0.2.53:5000` |
+
+Let's follow a request to the API:
+
+1. **A client** sends a request to `10.0.2.53`, port 5000. The VPC delivers it to the `WebShop` task's ENI.
+2. **The task's security group** checks that port 5000 is allowed from that client.
+3. **Linux inside the task** hands the request to the process that listens on port 5000. That is the `MyWebApi` container. A request for port 80 would go to `nginx` instead.
+4. **`MyWebApi`** answers, and the reply leaves through the same ENI.
+
+Three rules follow from this:
+
+- **Each container needs its own port.** Two containers in one task cannot both listen on port 80. The second one fails to start its server, because the port is already taken.
+- **Containers in one task talk over `localhost`.** For example, `nginx` sends requests to `http://localhost:5000` to reach the API. That traffic never leaves the task.
+- **Firewall rules cover the whole task.** If one container needs different security group rules, put it in its own task.
+
+**Important:** When an ECS service connects a task to a load balancer, you name the container and its port, such as `nginx` and `80`. ECS then registers `10.0.2.53:80` in the target group, so the load balancer reaches the right container.
 
 ---
 
@@ -332,7 +362,7 @@ AWS recommends `awsvpc` mode for most new workloads. `bridge` mode still fits wh
 | "Target type `instance` works for `awsvpc` tasks." | An `awsvpc` task belongs to an ENI, not an instance. The target group must use type `ip`. |
 | "I can give an `awsvpc` task on EC2 a public IP." | Only Fargate tasks can have a public IP. On EC2, tasks reach the internet through a NAT gateway. |
 | "The host's ENI counts only for the host, so all ENIs are free for tasks." | The primary ENI counts toward the limit. Tasks get the limit minus one. |
-| "Task IP addresses come from somewhere outside my subnet." | Each task takes a real address from its subnet, so busy clusters need larger subnets. |
+| "Each container in a task gets its own ENI and IP address." | One ENI serves the whole task. Its containers share the IP address and are told apart by port. |
 
 ---
 
