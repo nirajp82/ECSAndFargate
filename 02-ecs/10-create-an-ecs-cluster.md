@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 9: Configure VPC and Networking](09-configure-vpc-and-networking.md) | [Course index](../README.md) | Lesson 11 (notes not written yet) |
+| [← Lesson 9: Configure VPC and Networking](09-configure-vpc-and-networking.md) | [Course index](../README.md) | [Lesson 11: Launch a Web Server as a Task →](11-launch-web-server-as-a-task.md) |
 
 ---
 
@@ -362,4 +362,4 @@ These tasks need the `ECSDemo` VPC stack from [Lesson 9](09-configure-vpc-and-ne
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 9: Configure VPC and Networking](09-configure-vpc-and-networking.md) | [Course index](../README.md) | Lesson 11 (notes not written yet) |
+| [← Lesson 9: Configure VPC and Networking](09-configure-vpc-and-networking.md) | [Course index](../README.md) | [Lesson 11: Launch a Web Server as a Task →](11-launch-web-server-as-a-task.md) |
