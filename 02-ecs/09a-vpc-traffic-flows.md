@@ -33,14 +33,16 @@
 
 **Why it matters:** Inbound traffic (the internet calling in) and outbound traffic (your machine calling out) are two separate flows. Most VPC confusion comes from mixing them up.
 
-#### The four pieces
+#### The pieces and where they live
 
-| Piece | Its job |
-|:---|:---|
-| VPC | Your own private network in AWS, in one region. |
-| Subnet | A smaller block of the VPC's addresses, in one Availability Zone. |
-| Route table | Tells traffic leaving a subnet where to go next, based on the destination address. |
-| Gateway | A door from the VPC to another network, such as the internet. |
+| Piece | Where it lives | Its job |
+|:---|:---|:---|
+| VPC | Your AWS account, in one region | Your own private network in AWS. |
+| Subnet | Inside the VPC, in one Availability Zone | A smaller block of the VPC's addresses. |
+| Route table | Linked to one or more subnets | Tells traffic leaving a subnet where to go next. |
+| Internet gateway | Attached to the whole VPC | Connects the VPC to the internet, both ways. |
+| NAT gateway | Inside a public subnet | Lets private machines call out over IPv4. |
+| Egress-only internet gateway | Attached to the whole VPC | Lets machines call out over IPv6. |
 
 #### Reading a route table
 
@@ -60,6 +62,15 @@ A route table only directs outgoing traffic. It never lets traffic in and never 
 3. The VPC's `local` route delivers the request inside the VPC.
 4. The network ACL and the security group must allow it.
 5. The reply leaves through the subnet's route table, `0.0.0.0/0` to the internet gateway.
+
+#### What makes a machine reachable from the internet
+
+All four must be true. A public IP address alone is not enough.
+
+1. The VPC has an internet gateway attached.
+2. The machine's subnet route table sends `0.0.0.0/0` to that internet gateway.
+3. The machine has a public IPv4 address or an Elastic IP address.
+4. Its security group and network ACL allow the traffic.
 
 #### Outbound: three ways out
 
@@ -131,6 +142,8 @@ A route table only directs outgoing traffic. It never lets traffic in and never 
 ### 1. The shop's network
 
 A VPC network is a set of subnets, route tables, and gateways that decide who can talk to whom.
+
+Think of the VPC as your company's office building. A public subnet is the reception area, which visitors can reach. A private subnet is a locked back room that visitors never enter.
 
 Imagine you run an online shop called **ShopCart**. Customers browse products and pay at checkout. The shop runs as containers on Amazon ECS. You want customers to reach the shop, but nobody to reach your servers or database directly.
 
@@ -233,11 +246,12 @@ Inside AWS, every machine knows only its private address. The internet gateway k
 
 #### What a machine needs to use it directly
 
-A machine can talk to the internet directly only when all three are true:
+A machine can talk to the internet directly only when all four are true:
 
-1. The machine has a public IPv4 address or an Elastic IP address.
-2. Its subnet's route table sends `0.0.0.0/0` to the internet gateway.
-3. Its security group and network ACL allow the traffic.
+1. The internet gateway is attached to the machine's VPC.
+2. The machine has a public IPv4 address or an Elastic IP address.
+3. Its subnet's route table sends `0.0.0.0/0` to the internet gateway.
+4. Its security group and network ACL allow the traffic.
 
 **Important:** Attaching an internet gateway does not expose everything in the VPC. A machine with no public IP address, or in a subnet with no route to the gateway, stays unreachable.
 
@@ -412,7 +426,7 @@ A network ACL protects a whole subnet. It has numbered allow and deny rules, che
 |:---|:---|
 | "`0.0.0.0/0` to the internet gateway lets the internet in." | That route only sends outgoing traffic. Inbound traffic needs a public IP address and firewall rules that allow it. |
 | "The internet gateway has its own route table that sends traffic to subnets." | The subnets' route tables point to the gateway. Inbound traffic reaches its private address over the VPC's `local` routing. |
-| "A NAT gateway lets customers reach my private servers." | A NAT gateway carries only connections the private servers start. Customers reach the app through the load balancer. |
+| "The internet gateway is for inbound traffic, and the NAT gateway is for outbound traffic." | The internet gateway carries both directions. A NAT gateway carries only connections that private machines start, and it still sends them out through the internet gateway. |
 | "The NAT gateway goes in the private subnet." | A public NAT gateway goes in a public subnet, because it needs the internet gateway. |
 | "A subnet named Public is public." | Only a route from `0.0.0.0/0` to an internet gateway makes a subnet public. |
 | "IPv6 servers in a private subnet are safe behind the NAT gateway." | A NAT gateway handles IPv4. Outbound-only IPv6 needs an egress-only internet gateway. |
@@ -422,9 +436,9 @@ A network ACL protects a whole subnet. It has numbered allow and deny rules, che
 ### Test yourself
 
 <details>
-<summary>1. Where is the internet gateway attached, and does it have a subnet route table?</summary>
+<summary>1. The internet gateway is attached to the whole VPC. Does that mean every subnet can use it?</summary>
 
-It is attached to the whole VPC. It has no subnet route table; the subnets' route tables point to it.
+No. Only a subnet whose route table has a route to the internet gateway can use it, and that route is what makes the subnet public. The internet gateway has no route table of its own; the subnets' route tables point to it.
 </details>
 
 <details>
