@@ -156,6 +156,15 @@ docker tag my-web-api:latest 123456789012.dkr.ecr.us-east-1.amazonaws.com/my-web
 docker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/my-web-api:1.0
 ```
 
+#### Let's follow the image from your laptop to a host
+
+1. **You** build `my-web-api:latest` on your laptop with Docker.
+2. **You** give it a second name with the ECR address and the tag `1.0` (`docker tag`).
+3. **You** push it. **ECR** stores the layers in the `my-web-api` repository, in your account in `us-east-1`, and scans the image.
+4. **You** tell ECS to run the image `123456789012.dkr.ecr.us-east-1.amazonaws.com/my-web-api:1.0`.
+5. **The ECS agent** on a host signs in to ECR with the instance role, and pulls only the layers the host does not already have.
+6. **Docker** on the host starts the container.
+
 The task definition names the image by that same full address. You build the image as in [building an image in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_03_Docker_CreateImage.md).
 
 ---
@@ -209,7 +218,17 @@ You do not tell each host what to run. You tell ECS "run 6 copies of `my-web-api
 | One container crashes | The ECS service | ECS starts a new copy, on the same host or another one. |
 | A whole host stops | The ECS service, then the Auto Scaling group | ECS starts the lost copies on other hosts with room. The Auto Scaling group launches a new instance. |
 
-ECS itself never launches EC2 instances. Without an Auto Scaling group, a dead host stays dead and the cluster has less room. [Lesson 6](06-intro-to-ecs.md#4-scaling-the-ec2-instances) shows how to set up that group.
+#### Let's follow what happens when a whole host stops
+
+1. **Host B** loses power, and its agent stops reporting to ECS.
+2. **ECS** marks the two copies that were on host B as stopped.
+3. **ECS** sees 4 copies running instead of 6, and places 2 new copies on hosts A and C, if they have room.
+4. **The Auto Scaling group** sees that host B's EC2 health check failed, and launches a replacement instance.
+5. **The new instance's agent** registers with `demo-cluster`, and ECS can use its room for future copies.
+
+**Important:** ECS replaces containers, never EC2 instances. Step 4 happens only because an Auto Scaling group exists.
+
+Without an Auto Scaling group, a dead host stays dead and the cluster has less room. [Lesson 6](06-intro-to-ecs.md#4-scaling-the-ec2-instances) shows how to set up that group.
 
 ---
 
@@ -245,6 +264,15 @@ sequenceDiagram
     Agent->>ECS: Register me in demo-cluster (using the instance role)
     ECS-->>Agent: Registered
 ```
+
+#### Let's follow what happens
+
+1. **You** (or the Auto Scaling group) launch an EC2 instance from the ECS-optimized AMI, with an instance role and a user data script.
+2. **EC2** runs the user data script at first boot. It writes `ECS_CLUSTER=demo-cluster` to `/etc/ecs/ecs.config`.
+3. **The `ecs` Linux service** starts the ECS agent container.
+4. **The agent** reads `/etc/ecs/ecs.config` and learns its cluster name.
+5. **The agent** calls the ECS service, signed with the instance role's permissions: "register me in `demo-cluster`".
+6. **ECS** registers the instance, and it appears under the cluster's **Infrastructure** tab, ready for tasks.
 
 Three things must be in place, or the instance never shows up in the cluster:
 
@@ -297,7 +325,15 @@ Looking after the hosts is the server work that stays with you on ECS on EC2. EC
 | Leave spare room | Keep some free CPU and memory, so a new copy or a replacement has somewhere to start. |
 | Control what the host may do | Give the instance role only what the agent needs. Your app gets its own permissions through a *task role* (a later lesson). |
 
-Replacing instances is safer than patching them in place. You start a new instance from the new AMI, let ECS move the containers onto it, and then stop the old one.
+Replacing instances is safer than patching them in place.
+
+#### Let's follow a host replacement
+
+1. **AWS** releases a new ECS-optimized AMI with security fixes.
+2. **You** update the launch template to use the new AMI.
+3. **The Auto Scaling group** starts a new instance from it, and the new instance joins the cluster.
+4. **You** set the old instance to `DRAINING` in ECS. **ECS** starts its tasks' replacements on other hosts, then stops the old tasks.
+5. **You** (or the group) terminate the old instance once it runs no tasks.
 
 **Warning:** A host that is never replaced keeps old security holes. The Amazon Linux 2 ECS-optimized AMI reached end of support on June 30, 2026, so hosts still on it no longer get fixes.
 
@@ -353,6 +389,12 @@ ECS starts the lost containers on the other hosts, if they have room. The Auto S
 
 Without it, someone can push different code under an existing tag such as `1.0`, so servers could run different code under the same name. Immutability makes each tag point to one exact image.
 </details>
+
+You should be able to explain these without looking:
+
+1. How an image travels from your laptop, through ECR, onto a host.
+2. How a new EC2 instance joins a cluster, and the three things it needs.
+3. What ECS does and what the Auto Scaling group does when a host stops.
 
 ---
 
