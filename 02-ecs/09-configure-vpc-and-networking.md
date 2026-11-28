@@ -1,10 +1,10 @@
 # Lesson 9 — Configure VPC and Networking for ECS with CloudFormation
 
-**Course:** [ECS and Fargate](https://www.udemy.com/course/ecsandfargate/) &nbsp;·&nbsp; **Section 3:** ECS Cluster with EC2 &nbsp;·&nbsp; **Completed:** November 27, 2026
+**Course:** [ECS and Fargate](https://www.udemy.com/course/ecsandfargate/) &nbsp;·&nbsp; **Section 2:** ECS &nbsp;·&nbsp; **Completed:** November 27, 2026
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 8: EC2 Container Hosts](../02-ecs/08-ec2-container-hosts.md) | [Course index](../README.md) | [Lesson 10: Create an ECS Cluster →](10-create-an-ecs-cluster.md) |
+| [← Lesson 8: EC2 Container Hosts](08-ec2-container-hosts.md) | [Course index](../README.md) | [Lesson 10: Create an ECS Cluster →](10-create-an-ecs-cluster.md) |
 
 ---
 
@@ -146,7 +146,7 @@ This lesson builds that network for the cluster used in the next lessons. Everyt
 |:---|:---|:---|
 | Stack name | `ECSDemo` | The name CloudFormation gives this group of resources |
 | VPC | `ECSDemo`, `10.0.0.0/16` | The private network, with 65,536 addresses |
-| Template file | `03-ecs-cluster-with-ec2/templates/ECSVPC.yaml` in this repo | The file you upload to CloudFormation |
+| Template file | `02-ecs/templates/ECSVPC.yaml` in this repo | The file you upload to CloudFormation |
 
 A VPC is like an office building. Public subnets are the reception area, open to visitors. Private subnets are the locked back offices, where the staff (the container hosts) work.
 
@@ -182,7 +182,7 @@ A NAT gateway lets machines in a private subnet start connections out to the int
 
 Each container host must reach two AWS services that live on public AWS addresses, outside your VPC:
 
-- The **ECS agent** on the host must talk to the ECS service to register the host and receive tasks ([Lesson 8](../02-ecs/08-ec2-container-hosts.md#4-the-ecs-agent)).
+- The **ECS agent** on the host must talk to the ECS service to register the host and receive tasks ([Lesson 8](08-ec2-container-hosts.md#4-the-ecs-agent)).
 - **Docker** on the host must pull container images from Amazon ECR.
 
 A host in a private subnet has only a private address such as `10.0.2.15`. The internet cannot send replies to a private address. On the way out, the NAT gateway swaps the host's private address for its own public Elastic IP address. On the reply, it swaps the address back.
@@ -273,7 +273,7 @@ The template is in this repo, with a comment on every resource:
 
 ```text
 ECSAndFargate/
-└── 03-ecs-cluster-with-ec2/
+└── 02-ecs/
     ├── 09-configure-vpc-and-networking.md
     └── templates/
         └── ECSVPC.yaml      <- you upload this to CloudFormation; CloudFormation reads it
@@ -318,7 +318,7 @@ Run these in PowerShell from the repo folder:
 # --stack-name ECSDemo: the stack's name
 # --template-body file://...: read the template from this local file
 # --region us-west-2: build it in Oregon
-aws cloudformation create-stack --stack-name ECSDemo --template-body file://03-ecs-cluster-with-ec2/templates/ECSVPC.yaml --region us-west-2
+aws cloudformation create-stack --stack-name ECSDemo --template-body file://02-ecs/templates/ECSVPC.yaml --region us-west-2
 
 # wait stack-create-complete: pause until the stack finishes (or fails)
 aws cloudformation wait stack-create-complete --stack-name ECSDemo --region us-west-2
@@ -425,7 +425,7 @@ Delete the `ECSDemo` CloudFormation stack. CloudFormation deletes the NAT gatewa
 
 These tasks need the AWS CLI on your laptop, signed in to your own AWS account.
 
-- [ ] **Create the network.** Create the `ECSDemo` stack from `03-ecs-cluster-with-ec2/templates/ECSVPC.yaml` in `us-west-2`, with the console steps or the CLI commands in [section 4](#4-building-the-network-with-cloudformation).
+- [ ] **Create the network.** Create the `ECSDemo` stack from `02-ecs/templates/ECSVPC.yaml` in `us-west-2`, with the console steps or the CLI commands in [section 4](#4-building-the-network-with-cloudformation).
 
   **Warning:** The NAT gateway and its Elastic IP start billing as soon as the stack is created, about $1.20 per day together. Keep the stack only while you need it for the next lessons.
 - [ ] **Write down the Outputs.** Note the VPC ID and the four subnet IDs. The cluster lessons need them.
@@ -446,4 +446,4 @@ These tasks need the AWS CLI on your laptop, signed in to your own AWS account.
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 8: EC2 Container Hosts](../02-ecs/08-ec2-container-hosts.md) | [Course index](../README.md) | [Lesson 10: Create an ECS Cluster →](10-create-an-ecs-cluster.md) |
+| [← Lesson 8: EC2 Container Hosts](08-ec2-container-hosts.md) | [Course index](../README.md) | [Lesson 10: Create an ECS Cluster →](10-create-an-ecs-cluster.md) |

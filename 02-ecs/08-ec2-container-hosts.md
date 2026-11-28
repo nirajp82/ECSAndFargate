@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 7: Intro to Fargate](07-intro-to-fargate.md) | [Course index](../README.md) | [Lesson 9: Configure VPC and Networking →](../03-ecs-cluster-with-ec2/09-configure-vpc-and-networking.md) |
+| [← Lesson 7: Intro to Fargate](07-intro-to-fargate.md) | [Course index](../README.md) | [Lesson 9: Configure VPC and Networking →](09-configure-vpc-and-networking.md) |
 
 ---
 
@@ -406,4 +406,4 @@ These tasks need the AWS CLI and Docker on your laptop.
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 7: Intro to Fargate](07-intro-to-fargate.md) | [Course index](../README.md) | [Lesson 9: Configure VPC and Networking →](../03-ecs-cluster-with-ec2/09-configure-vpc-and-networking.md) |
+| [← Lesson 7: Intro to Fargate](07-intro-to-fargate.md) | [Course index](../README.md) | [Lesson 9: Configure VPC and Networking →](09-configure-vpc-and-networking.md) |

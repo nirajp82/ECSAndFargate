@@ -1,6 +1,6 @@
 # Lesson 10 — Demo: Create an ECS Cluster
 
-**Course:** [ECS and Fargate](https://www.udemy.com/course/ecsandfargate/) &nbsp;·&nbsp; **Section 3:** ECS Cluster with EC2 &nbsp;·&nbsp; **Completed:** November 27, 2026
+**Course:** [ECS and Fargate](https://www.udemy.com/course/ecsandfargate/) &nbsp;·&nbsp; **Section 2:** ECS &nbsp;·&nbsp; **Completed:** November 27, 2026
 
 | Previous | Course | Next |
 |:---|:---:|---:|
@@ -115,7 +115,7 @@ A cluster can hold EC2 capacity and Fargate capacity at the same time. Each serv
 | What you pay for | Every running host, busy or idle | Each task's CPU and memory, while it runs |
 | Use it when | You need host control or cheap steady capacity | You want no servers to look after |
 
-Lesson [7](../02-ecs/07-intro-to-fargate.md) compares the two in depth.
+Lesson [7](07-intro-to-fargate.md) compares the two in depth.
 
 ---
 
@@ -184,7 +184,7 @@ sequenceDiagram
     ECS-->>Agent: Registered as a container instance
 ```
 
-[Lesson 8](../02-ecs/08-ec2-container-hosts.md#4-the-ecs-agent) explains the agent in more detail.
+[Lesson 8](08-ec2-container-hosts.md#4-the-ecs-agent) explains the agent in more detail.
 
 #### Checking it worked
 
