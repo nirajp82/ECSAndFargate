@@ -240,6 +240,28 @@ def check(path: Path):
             if words > MAX_WORDS:
                 add("WARN", "plain-english", f"Line {n}: {words}-word sentence: \"{sentence[:80]}...\"")
 
+    # 16b. Teach step by step (CLAUDE.md section 2a)
+    #   Small tables: flag any table wider than 4 columns (including a blank label column).
+    for start, trows in tbls:
+        if trows[0].replace(" ", "").startswith("|Previous|Course|Next|"):
+            continue
+        cols = len(trows[0].strip().strip("|").split("|"))
+        if cols > 4:
+            add("WARN", "step-by-step", f"Line {start}: table has {cols} columns; keep tables to 2-4 columns (CLAUDE.md 2a, habit 5).")
+    #   Follow the request: at least one "Let's follow" numbered trace in the body.
+    main_body = body.split("\n### Common mix-ups", 1)[0].split("\n### Words to know", 1)[-1]
+    if not re.search(r"(?m)^#### Let's follow", main_body):
+        add("WARN", "step-by-step", "No '#### Let's follow ...' walkthrough in the body; trace at least one process step by step (CLAUDE.md 2a, habit 3).")
+    #   Important lines at the point of confusion, written as **Important:**.
+    if "**Important:**" not in main_body:
+        add("WARN", "step-by-step", "No '**Important:**' line in the body; add one where a beginner would go wrong (CLAUDE.md 2a, habit 6).")
+    for n, l in prose:
+        if re.search(r"\*\*Important\*\*(?!:)|^Important:", l.strip()):
+            add("ERROR", "step-by-step", f"Line {n}: write key points as '**Important:**'.")
+    #   Self-check line at the end of Test yourself.
+    if len(ty) == 2 and "You should be able to explain these without looking:" not in ty[1].split("\n### ", 1)[0]:
+        add("WARN", "step-by-step", "Test yourself does not end with 'You should be able to explain these without looking:' (CLAUDE.md 2a, habit 7).")
+
     # 17. Size
     text_lines = len([1 for _, l in prose if l.strip()])
     if text_lines > 450:

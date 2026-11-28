@@ -24,6 +24,8 @@ python .claude/skills/review-lesson/check_lesson.py <path-to-lesson.md>
 It checks: title and header line, identical header and footer navigation tables, template sections and order,
 revision summary parts, "On this page" anchors, `---` separators, no FAQ section, test-yourself and mix-up counts, emoji, `**Warning:**` format, code fence languages,
 ASCII box art, account IDs and access keys, local-path links, practice cleanup, sentence length, and page length.
+It also checks the step-by-step rules (CLAUDE.md section 2a): tables wider than 4 columns, a missing
+"#### Let's follow" walkthrough, a missing `**Important:**` line, and the closing self-check line in Test yourself.
 
 - Fix every ERROR.
 - Treat each WARN as a prompt to look. Fix it unless there is a good reason not to, and say so in the report.
@@ -43,6 +45,20 @@ Read every line from top to bottom. The script cannot judge these, so check each
 - No marketing words, no filler, no repetition outside the revision summary.
 - Every section, diagram, and line earns its place. Remove anything that only repeats a table, a
   definition, or another section, or that exists only because the template lists it.
+
+**Teach step by step (section 2a)**
+- The first main section opens with a story: a concrete goal ("Imagine you run an online shop..."), then what that goal needs.
+- Each piece gets its own short sub-section or paragraph, opening with one sentence that says its job. Pieces
+  are introduced one at a time before the page shows how they work together.
+- Every process has a "Let's follow what happens" numbered trace. Each step names who sends something, where it
+  goes, and what decides the next stop. A `sequenceDiagram` may sit beside the trace but never replaces it.
+- When two things are easy to mix up (inbound and outbound, a task definition and a task), the page says so in
+  one line, then explains each one separately.
+- Tables have 2-4 columns and one idea each. Split wider tables, or turn them into a trace.
+- `**Important:**` lines sit in the body where a beginner would go wrong, not only in Common mix-ups.
+- An optional `#### Putting it together` shows a combined view that no earlier section shows.
+- Test yourself ends with "You should be able to explain these without looking:" and 2-4 items.
+- Rewrite any body section that reads like a reference table instead of a lesson.
 
 **Revision summary (section 4)**
 - It stands alone: no reference to "the running example", "the diagram above", or screenshots.
