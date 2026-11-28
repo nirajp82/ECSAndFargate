@@ -257,6 +257,16 @@ The default placement template, **AZ balanced spread**, spreads tasks across Ava
 
 The **Tasks** tab shows two columns for each task. **Desired status** is `RUNNING`, because you asked for running tasks. **Last status** starts as `PENDING`, because the containers do not exist yet. ECS and the agent on each host keep working until the two match. This is what *declarative* means: you state the goal, not the steps.
 
+**Important:** **Desired tasks** in **Run new task** is only how many tasks to start now. ECS does not keep that number afterwards. Keeping a count is the job of a service, and it works differently:
+
+| | Standalone tasks (this lesson) | Service with a desired count |
+|:---|:---|:---|
+| A task's container crashes | The task stops, and nothing replaces it | ECS starts a new task to get back to the count |
+| A host disappears | Its tasks are gone for good | ECS starts the lost tasks on other registered hosts with room |
+| No host has room | The task fails to place, or waits in `PROVISIONING` with a capacity provider | The new tasks wait until a host has room, then ECS places them |
+
+A service checks the real number of tasks against its desired count again and again, and fixes any gap. This is called *reconciling*. A later lesson covers services.
+
 ![Task lifecycle: Provisioning, Pending, Activating, Running, then Deactivating, Stopping, Deprovisioning, Stopped](../images/11-task-lifecycle.png)
 
 *Source: AWS, Amazon ECS Developer Guide.*
@@ -393,6 +403,7 @@ aws ec2 describe-instances --region us-west-2 `
 | "For always-on containers, I skip the task definition and use a service." | A service also needs a task definition. The service decides how many tasks run and replaces failed ones. |
 | "In bridge mode each container gets its own VPC IP address." | The container's address is on Docker's private network inside the host. Other machines reach it through the host's IP and host port. Only `awsvpc` gives a task its own VPC address. |
 | "Going over the soft limit sends the container a warning." | Nothing is sent. The soft limit only reserves memory for placement. Only the hard limit stops a container. |
+| "Desired tasks 2 in Run new task means ECS keeps 2 tasks running." | It only starts 2 tasks once. Only a service keeps a desired count and replaces lost tasks. |
 | "ECS restarts a container that hits its hard limit." | The container is killed, and if it is essential the task stops. A standalone task is not replaced; a service would start a new task. |
 
 ---

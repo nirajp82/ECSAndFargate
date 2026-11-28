@@ -15,7 +15,7 @@
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
 | [1. Stop the running tasks](#1-stop-the-running-tasks) | Why the tasks go first, and how to stop them |
-| [2. Shrink the Auto Scaling group to zero](#2-shrink-the-auto-scaling-group-to-zero) | Desired, minimum, and maximum capacity |
+| [2. Shrink the Auto Scaling group to zero](#2-shrink-the-auto-scaling-group-to-zero) | Two desired numbers, the capacity settings, and choosing the minimum |
 | [3. Choose smaller hosts with a new launch template version](#3-choose-smaller-hosts-with-a-new-launch-template-version) | Launch template versions, and pointing the group at one |
 | [4. Run tasks on an empty cluster](#4-run-tasks-on-an-empty-cluster) | How ECS starts hosts by itself |
 | [Common mix-ups](#common-mix-ups) | Wrong ideas beginners often have |
@@ -47,9 +47,28 @@
 
 Desired must sit between minimum and maximum. ECS managed scaling changes only the desired number. It never changes the minimum or maximum, so you must lower the minimum yourself.
 
+#### Two layers, two desired numbers
+
+1. The Auto Scaling group keeps EC2 instances running.
+2. The ECS agent on each instance registers it with the cluster as a container instance.
+3. The ECS scheduler places tasks onto those registered container instances.
+
+| | Auto Scaling group desired capacity | ECS service desired count |
+|:---|:---|:---|
+| Counts | Hosts | Tasks |
+| At 0, or when it cannot be met | At 0, every host terminates and its tasks stop | ECS still aims for the count; tasks wait in `PROVISIONING` for a host |
+
+#### Minimum capacity is a trade-off
+
+A low minimum saves host cost when idle, but the first task waits minutes for a host to boot. A higher minimum costs money all day, but tasks start in seconds. You can soften the wait in three ways:
+
+- Keep a small baseline of 1 host.
+- Set the capacity provider's target capacity below 100%, so hosts keep spare room.
+- Match the instance warm-up period and health check grace times to real start-up times.
+
 #### Launch template versions
 
-A launch template keeps every saved version, numbered 1, 2, 3. The Auto Scaling group uses a chosen version: a fixed number, **Latest**, or **Default**. A new version affects only hosts started after the change. Hosts that are already running keep their old settings until they are replaced.
+A launch template keeps every saved version, numbered 1, 2, 3. The Auto Scaling group uses a chosen version: a fixed number, **Latest**, or **Default**. The group reads the template only when it launches an instance. New versions therefore reach hosts from the next scale-out, a replacement of an unhealthy host, or an instance refresh. Hosts that are already running keep their old settings.
 
 #### Running tasks with no hosts
 
@@ -89,6 +108,10 @@ A launch template keeps every saved version, numbered 1, 2, 3. The Auto Scaling 
 | Capacity provider | The link between an ECS cluster and its source of compute, here the Auto Scaling group. |
 | Managed scaling | A capacity provider setting. When it is on, ECS changes the group's desired capacity to fit the tasks. |
 | Capacity provider strategy | The rule a task uses to pick a capacity provider. Each cluster has a default strategy. |
+| ECS scheduler and task placement | The part of ECS that decides which registered host each task runs on. Choosing that host is called *task placement*. |
+| Desired count | The number of tasks an ECS service aims to keep running. It counts tasks, not hosts. |
+| Target capacity | A managed scaling setting from 1 to 100. It says how full ECS keeps the hosts; 100 means completely full, 90 leaves about 10% spare. |
+| Instance warm-up period | A managed scaling setting, 300 seconds by default. ECS waits this long before it counts a new host's room. |
 | Launch type | The older way to say where a task runs: `EC2` or `FARGATE`. A task uses either a launch type or a capacity provider strategy, not both. |
 | Launch template | A saved recipe in Amazon EC2 for new instances: the disk image (AMI), instance type, IAM role, and more. |
 | Launch template version | One saved copy of a launch template. Each edit creates a new numbered version; old versions stay. |
@@ -134,7 +157,39 @@ aws ecs stop-task --region us-west-2 --cluster ECSDemo `
 
 The Auto Scaling group's job is to keep a chosen number of hosts running. To run no hosts, you change that number to zero.
 
-**Important:** ECS and the Auto Scaling group both use the word "desired". The desired count of a task or service is a number of tasks. The desired capacity of the Auto Scaling group is a number of hosts. Changing one does not directly change the other.
+#### Two layers, two desired numbers
+
+A cluster on EC2 has two layers that work in a chain:
+
+1. **The Auto Scaling group** keeps a number of EC2 instances running. That number is its desired capacity.
+2. **The ECS agent** on each instance registers it with `ECSDemo`. The instance is now a *registered container instance*, a host that ECS may use.
+3. **The ECS scheduler** places tasks onto those registered hosts (this is called *task placement*). A service's desired count says how many tasks it aims for.
+
+Think of a car park and its drivers. The Auto Scaling group builds the parking spaces, and ECS parks cars in them.
+
+```mermaid
+flowchart TD
+    ASG["Amazon EC2 Auto Scaling group<br/>desired capacity = number of hosts"]
+    H["Registered container instances<br/>(EC2 hosts joined to ECSDemo)"]
+    S["ECS scheduler<br/>desired count = number of tasks"]
+    T["Tasks running on the hosts"]
+    ASG -->|launches and replaces| H
+    S -->|places tasks onto| H
+    H --> T
+    style ASG fill:#1f4e79,color:#ffffff
+    style S fill:#375623,color:#ffffff
+    style H fill:#404040,color:#ffffff
+    style T fill:#404040,color:#ffffff
+```
+
+**Important:** Both layers say "desired", but they count different things. Changing one does not directly change the other.
+
+| Number | What it counts | What happens when you set it to 0, or when it cannot be met |
+|:---|:---|:---|
+| Desired capacity of the Auto Scaling group | Hosts | At 0, the group terminates every host. The tasks on them stop. |
+| Desired count of an ECS service | Tasks | ECS keeps aiming for this count. With no host to use, new tasks wait in `PROVISIONING` until a host joins. |
+
+So zero hosts does not mean zero tasks wanted. If a service still wants 2 tasks, those tasks wait. With managed scaling on, the waiting tasks make ECS start hosts again. This is why section 1 stops the tasks before you shrink the group.
 
 #### Where to find the group
 
@@ -153,7 +208,36 @@ In ECS, `ECSDemo`, the **Infrastructure** tab lists the capacity provider. Its A
 
 Managed scaling would remove idle hosts by itself, once the minimum is 0. It is slow on purpose, though. It waits 15 minutes of low use before it scales in, and it removes hosts in steps. Setting desired to 0 yourself removes them at once.
 
-**Warning:** AWS advises against managing the desired capacity of this group with any other scaling policy. A one-off manual change is fine. Do not edit the target tracking policy named after ECS; change managed scaling settings on the capacity provider instead.
+**Warning:** Do not add your own scaling policies to this group, and do not edit the target tracking policy that ECS created. ECS owns that policy. A one-off manual change is fine. To change how scaling behaves, change the managed scaling settings on the capacity provider instead.
+
+#### Choosing the minimum: cost versus start-up speed
+
+The minimum capacity is a trade-off with two sides.
+
+| | Low minimum (0) | Higher minimum (1 or 2) |
+|:---|:---|:---|
+| Cost when idle | No host cost | You pay for those hosts all day |
+| Time until a task can start | Minutes: a host must boot and register first | Seconds, if a running host has room |
+| Use it when | Cost matters more than speed, such as a test cluster | Users are waiting, such as a production web shop |
+
+You can soften the slow side without paying for a large idle fleet:
+
+| Way to soften it | What it does |
+|:---|:---|
+| Keep a small warm baseline | A minimum of 1 host means the first task starts at once. More hosts follow if needed. |
+| Set **target capacity** below 100% | A capacity provider setting. At 90, ECS keeps about 10% of the hosts' room free, so a burst of tasks has somewhere to land. The default is 100, which fills hosts completely. |
+| Tune the **instance warm-up period** | A capacity provider setting, 300 seconds by default. ECS waits this long for a new host before it counts the host's room. Set it close to how long your hosts really take to boot and register. |
+| Match health checks to start-up time | Give a new host or task enough grace time before a health check counts it as failed. Too short a time causes needless replacements. |
+
+```powershell
+# Keep 10% spare room and a 3-minute warm-up on the capacity provider
+#   --name                        : the capacity provider (cluster Infrastructure tab)
+#   managedScaling.targetCapacity : how full ECS keeps the hosts, 1 to 100
+#   instanceWarmupPeriod          : seconds before a new host counts towards capacity
+aws ecs update-capacity-provider --region us-west-2 `
+  --name Infra-ECS-Cluster-ECSDemo-a1b2c3d4-AsgCapacityProvider-EXAMPLE `
+  --auto-scaling-group-provider "managedScaling={status=ENABLED,targetCapacity=90,instanceWarmupPeriod=180}"
+```
 
 #### What you cannot change here
 
@@ -207,7 +291,16 @@ The **Version** list offers three kinds of choice.
 | Latest | The newest version, as soon as it is saved | Every change should apply at once |
 | Default | The version marked as default on the template | One team owns the template and marks tested versions |
 
-**Important:** Changing the version does not touch running hosts. Only hosts started afterwards use `t3.medium`. In this lesson no hosts are running, so every new host will be a `t3.medium`. On a busy cluster you would replace old hosts with an **instance refresh**.
+**Important:** Changing the version does not touch running hosts. The group reads the launch template only when it launches an instance.
+
+| Which hosts | Which settings they get |
+|:---|:---|
+| Hosts already running | Their old settings (`t3.large`), for as long as they live |
+| Hosts launched by the next scale-out | Version 2 (`t3.medium`) |
+| Hosts launched to replace an unhealthy one | Version 2 (`t3.medium`) |
+| Hosts replaced by an instance refresh | Version 2 (`t3.medium`) |
+
+In this lesson no hosts are running, so every new host will be a `t3.medium`. On a busy cluster you would start an **instance refresh** to replace the old hosts a few at a time.
 
 The **Network** section of the same group lets you add a third subnet, for example in a third Availability Zone. You keep two here.
 
@@ -230,6 +323,12 @@ aws ec2 create-launch-template-version --region us-west-2 `
 aws autoscaling update-auto-scaling-group --region us-west-2 `
   --auto-scaling-group-name $asg `
   --launch-template "LaunchTemplateName=$lt,Version=2"
+
+# On a busy cluster only: replace running hosts so they use version 2
+#   MinHealthyPercentage : keep at least this share of hosts in service during the refresh
+aws autoscaling start-instance-refresh --region us-west-2 `
+  --auto-scaling-group-name $asg `
+  --preferences '{\"MinHealthyPercentage\":50}'
 ```
 
 ---
@@ -306,6 +405,7 @@ aws ec2 describe-instances --region us-west-2 `
 |:---|:---|
 | "Editing the launch template changes my running hosts." | Running hosts keep their old settings. Only new hosts use the new version, unless you replace the old ones. |
 | "Setting desired to 0 is enough." | Desired cannot be below the minimum. Lower the minimum to 0 too. |
+| "Zero hosts means ECS stops wanting tasks." | A service's desired count stays the same. Its tasks wait in `PROVISIONING`, and managed scaling starts hosts again for them. |
 | "A cluster with zero hosts cannot run tasks." | With managed scaling and a capacity provider strategy, ECS starts hosts for the tasks. It only takes longer. |
 | "Launch type EC2 also triggers managed scaling." | Capacity providers ignore tasks that use a launch type. Use the capacity provider strategy. |
 | "Two tasks started two hosts because each task needs one host." | From zero hosts, ECS always starts two hosts first, whatever the task count. |
@@ -356,13 +456,12 @@ You should be able to explain these without looking:
 
 #### Timing
 
-- Scaling out from zero takes a few minutes before tasks run. Keep a minimum of 1 or 2 hosts where users are waiting.
 - Managed scaling waits 15 minutes after a scale-out, and needs 15 minutes of low use, before it removes hosts.
 
 #### Safe changes
 
 - Keep the ECS-optimized AMI when you change the instance type. Another AMI may lack Docker and the ECS agent, so its hosts never join the cluster.
-- A smaller instance type must still fit your largest task. A task that needs more memory than one host has can never be placed.
+- A smaller instance type must still fit your largest task. A task that needs more memory than one host has can never be placed. Managed scaling does not even start a host for it, so the task stays in `PROVISIONING`.
 - Do not remove the `AmazonECSManaged` tag from the Auto Scaling group. ECS uses it to manage the group.
 
 ---
