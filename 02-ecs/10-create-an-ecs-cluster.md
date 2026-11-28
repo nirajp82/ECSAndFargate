@@ -99,6 +99,8 @@ AWS runs a CloudFormation stack that creates an EC2 launch template and an Auto 
 
 An ECS cluster is a named group that holds your container hosts and tasks. You choose a name and say where the compute comes from.
 
+Imagine you have just built the `ECSDemo` network in [Lesson 9](09-configure-vpc-and-networking.md). Now you want two EC2 hosts in its private subnets, ready to run containers. The console's **Create cluster** page does this in three groups of settings. They are the cluster name and compute (this section), the hosts (section 2), and the network (section 3).
+
 1. You sign in to the AWS console and choose **US West (Oregon) us-west-2** at the top right.
 2. You search for **ECS** and open **Elastic Container Service**.
 3. You choose **Clusters**, then **Create cluster**.
@@ -158,6 +160,8 @@ The network settings decide where the hosts live and who may connect to them. Yo
 | Security group | **Create a new security group**, `ECSDemoSG` | **Anywhere** adds both `0.0.0.0/0` (IPv4) and `::/0` (IPv6). |
 | Auto-assign public IP | **Use subnet setting** | The private subnets give no public IP. **Turn on** would give one. |
 
+**Important:** A security group rule open to **Anywhere** does not make the hosts reachable from the internet. They sit in private subnets with no route in, so only machines inside the VPC can use those rules ([How traffic moves in a VPC](09a-vpc-traffic-flows.md#4-inbound-a-customer-opens-the-shop)).
+
 The HTTP rule is wide open for now, so you can test containers. A later lesson puts an Application Load Balancer in front and allows HTTP only from it. The SSH rule should allow only your own IP address in a real project.
 
 ---
@@ -165,6 +169,16 @@ The HTTP rule is wide open for now, so you can test containers. A later lesson p
 ### 4. Create, and check the result
 
 You choose **Create**. AWS takes a few minutes to build everything as a CloudFormation stack.
+
+#### Let's follow what happens after you choose Create
+
+1. **The ECS console** sends your settings to AWS CloudFormation as a new stack, named `Infra-ECS-Cluster-ECSDemo-...`.
+2. **CloudFormation** creates the empty cluster `ECSDemo` in Amazon ECS.
+3. **CloudFormation** creates the security group `ECSDemoSG` in the `ECSDemo` VPC.
+4. **CloudFormation** creates a launch template. It names the ECS-optimized AMI, `t3.large`, `ecsInstanceRole`, and a user data script with the cluster name.
+5. **CloudFormation** creates the Auto Scaling group from that template, with minimum 2 and maximum 5, in the two private subnets.
+6. **CloudFormation** creates a capacity provider for the group and attaches it to the cluster.
+7. **The Auto Scaling group** starts two hosts, one per private subnet, and each one joins the cluster (next sub-section).
 
 ![What Create builds: the ECS cluster, launch template, Auto Scaling group, and one host in each private subnet](../images/10-what-create-builds.svg)
 
@@ -184,7 +198,13 @@ sequenceDiagram
     ECS-->>Agent: Registered as a container instance
 ```
 
-[Lesson 8](08-ec2-container-hosts.md#4-the-ecs-agent) explains the agent in more detail.
+1. **The Auto Scaling group** starts a host from the launch template, in a private subnet.
+2. **The host** runs the user data at first boot, writing `ECS_CLUSTER=ECSDemo` to `/etc/ecs/ecs.config`.
+3. **The `ecs` service** on the host starts the ECS agent.
+4. **The agent** calls the ECS service through the NAT gateway, signed with `ecsInstanceRole`: "register me in `ECSDemo`".
+5. **ECS** registers the host as a container instance. It now shows on the **Infrastructure** tab.
+
+If step 4 cannot reach ECS, because of a missing NAT route or a missing role, the host runs but never appears in the cluster. [Lesson 8](08-ec2-container-hosts.md#4-the-ecs-agent) explains the agent in more detail.
 
 #### Checking it worked
 
@@ -310,6 +330,12 @@ The private subnets have no working route to the NAT gateway, or the hosts lack 
 
 Two hosts put one in each Availability Zone. If one AZ fails, the host in the other AZ keeps running.
 </details>
+
+You should be able to explain these without looking:
+
+1. What the three groups of **Create cluster** settings decide.
+2. What CloudFormation builds when you choose **Create**.
+3. How each new host joins the cluster, and what stops it joining.
 
 ---
 
