@@ -143,6 +143,23 @@ C:\Projects\Personal\Docker\BuildDockerImage\Python_App\
 | Security policies | Staging blocks writing to a folder the app writes to on the laptop. |
 | Network environment | Production uses a different DNS server (the service that turns names into network addresses), so the app cannot find the database. |
 
+#### Let's follow what happens without a container
+
+1. **The developer** writes `app.py` on a laptop that has Python 3.12, and it works.
+2. **The developer** copies `app.py` to the test server.
+3. **The test server** has Python 3.10 installed. When the test server runs `app.py`, it crashes on a feature that 3.10 does not have.
+4. **The developer** asks the operations team to install Python 3.12 on the test server, then on staging, then on production.
+5. **Another app** on the production server still needs Python 3.10, so now the team must keep both versions working.
+
+#### Let's follow the same trip with a container
+
+1. **The developer** packs `app.py` and Python 3.12 together into one image.
+2. **Each server** (test, staging, production) needs only a container engine, such as Docker.
+3. **Each server** runs the same image, so `app.py` always finds Python 3.12 inside the container.
+4. **The other app** on production runs in its own container with Python 3.10. The two never see each other's files.
+
+**Important:** The container carries the app's dependencies, so the server does not need them installed. The server needs only a container engine and a matching kernel (section 4).
+
 Without containers, the developer waits for the operations team to install the right versions on each server. If two apps on one server need different Python versions, the team must keep both working. That slows every release.
 
 #### The shipping container idea
@@ -177,6 +194,8 @@ CMD ["python3", "/app/app.py"]
 ```
 
 [Dockerfiles in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_02_DockerFile.md) explain each instruction.
+
+**Important:** A container image has no kernel. When `app.py` asks to open a file or use memory, the request goes to the host's kernel.
 
 Because there is no kernel inside, a container starts in seconds: there is no operating system to boot, only a program to start. The image still carries Ubuntu's *files*, such as its package manager and shell.
 
@@ -244,6 +263,16 @@ Getting from source code to a running container takes five pieces: the code, its
 
 An image is like a cake mould, and a container is a cake made from it. You make the mould once and bake as many cakes as you need.
 
+**Important:** Do not mix up an image and a container. The image is the stored, read-only template (`python-app`). A container is one running copy started from it. One image can start many containers.
+
+#### Let's follow what happens when you type `docker run --rm python-app`
+
+1. **Docker** looks for the image `python-app` on the host. If it is missing, Docker pulls it from the registry.
+2. **Docker** creates a new container from the image and adds a thin writable layer on top.
+3. **Docker** starts the image's `CMD`, which is `python3 /app/app.py`, inside the container.
+4. **`app.py`** prints `Pranam from python app!` and exits.
+5. **Docker** sees the program has exited. Because of `--rm`, it deletes the container and its writable layer. The image stays.
+
 ---
 
 ### 6. How this maps to ECS and Fargate
@@ -303,6 +332,12 @@ Write source code, define dependencies, build image, push to registry, run conta
 
 AWS manages the container host. Each Fargate task has its own isolation boundary and does not share the kernel with other tasks.
 </details>
+
+You should be able to explain these without looking:
+
+1. Why an app that works on a laptop can fail on a server, and how a container fixes that.
+2. What happens, step by step, when you run a container from an image.
+3. What a container shares with the host, and what it keeps to itself.
 
 ---
 
