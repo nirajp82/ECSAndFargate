@@ -129,7 +129,7 @@ A container orchestrator is the manager that runs containers across many servers
 
 #### The running example
 
-You run the MyWebApi .NET web API from your Docker practice as a real service. Its image, `my-web-api`, is in Amazon ECR, and you want six copies running at all times. Your ECS cluster `demo-cluster` has three `t3.medium` EC2 instances in the `us-east-1` region (AWS's data centres in North Virginia).
+Imagine you want to run the MyWebApi .NET web API from your Docker practice as a real service. Its image, `my-web-api`, is in Amazon ECR, and you want six copies running at all times. Your ECS cluster `demo-cluster` has three `t3.medium` EC2 instances in the `us-east-1` region (AWS's data centres in North Virginia).
 
 | Question | Without an orchestrator | With ECS |
 |:---|:---|:---|
@@ -160,9 +160,30 @@ ECS on EC2 means ECS places your containers on EC2 instances that you own, group
 
 *Source: [Amazon ECS Developer Guide: What is Amazon ECS?](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html). You give orders through the console, CLI, or code (top). The ECS scheduler, which AWS runs, decides where each container goes (middle). With ECS on EC2, the containers run on EC2 instances in your VPC, usually in an Auto Scaling group (bottom). Each instance pulls the image from Amazon ECR.*
 
-Each EC2 instance in the cluster needs three things. They are an operating system (such as Amazon Linux 2023), a container runtime (such as Docker), and the ECS container agent. The agent registers the instance with the cluster, reports its free CPU and memory, and starts or stops containers when ECS asks. The [Amazon ECS-optimized AMI](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-optimized_AMI.html) has all three ready.
+#### One piece at a time
 
-#### What happens when you ask for six copies
+**The image.** Its job is to hold MyWebApi's code and runtime. You build it with Docker and push it to Amazon ECR as `my-web-api`.
+
+**The cluster.** Its job is to be a named home for your containers in one region. `demo-cluster` is only a name and a set of settings. It holds no servers until capacity is added.
+
+**The container instance.** Its job is to supply CPU and memory. It is an EC2 instance registered to the cluster. It runs three things: an operating system (such as Amazon Linux 2023), a container runtime (such as Docker), and the ECS container agent. The [Amazon ECS-optimized AMI](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-optimized_AMI.html) has all three ready.
+
+**The ECS container agent.** Its job is to be ECS's hands on each instance. It registers the instance with the cluster, reports free CPU and memory, and starts or stops containers when ECS asks.
+
+**The capacity provider.** Its job is to tell ECS where more instances come from. With EC2, it points at an Auto Scaling group.
+
+**Important:** ECS itself never logs in to your instances. It sends instructions, and the agent on each instance carries them out.
+
+#### Let's follow what happens when you ask for six copies
+
+1. **You** tell ECS, from the console or the CLI: "run 6 copies of `my-web-api`".
+2. **ECS** checks the free CPU and memory that each agent has reported. It picks instances A, B, and C, with two copies each (this is called *placement*).
+3. **ECS** sends instance A's agent: "start 2 copies".
+4. **The agent on instance A** pulls the `my-web-api` image from Amazon ECR.
+5. **The agent** asks Docker to start two containers from the image.
+6. **The agent** reports back to ECS: "both copies are running".
+7. **Instances B and C** do the same, and ECS now sees six copies running.
+8. **ECS** keeps watching. If a copy stops, ECS goes back to step 2 for one replacement copy.
 
 ```mermaid
 sequenceDiagram
@@ -217,6 +238,8 @@ With *managed scaling* on, ECS decides when the group grows or shrinks:
 2. ECS publishes `CapacityProviderReservation` to CloudWatch, in the `AWS/ECS/ManagedScaling` namespace. It equals instances needed divided by instances running, times 100.
 3. ECS compares the metric with your *target capacity*, a percentage from 1 to 100 (default 100).
 4. Above the target, the group adds instances. Below it, the group removes instances.
+
+**Important:** Two different things scale here. ECS changes the number of container copies. The Auto Scaling group changes the number of EC2 instances that hold them. Managed scaling links the two, so instances grow when copies need room.
 
 For example, the six copies need 4 instances, but 3 are running. The metric is 4 / 3 × 100 ≈ 133, which is above 100, so ECS adds one instance. A target of 80 keeps about 20% spare room, so new copies start faster.
 
@@ -310,6 +333,12 @@ The metric is above the target, so ECS tells the Auto Scaling group to add insta
 
 ECS Managed Instances. It runs on the full range of EC2 instance types, and AWS patches and manages the instances.
 </details>
+
+You should be able to explain these without looking:
+
+1. The job of the image, the cluster, the container instance, the agent, and the capacity provider.
+2. What happens, step by step, when you ask ECS for six copies.
+3. The difference between scaling containers and scaling instances.
 
 ---
 
