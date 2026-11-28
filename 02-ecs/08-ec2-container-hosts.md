@@ -106,7 +106,7 @@ An instance without the agent is invisible to ECS. The ECS-optimized AMI include
 | Cluster | A named group of container hosts (or Fargate capacity) that ECS places containers on. |
 | Instance role | An IAM role attached to an EC2 instance, which gives programs on it AWS permissions. |
 | User data | A script that EC2 runs once when an instance first boots. |
-| Auto Scaling group | An EC2 feature that keeps a chosen number of instances running and adds or removes them. |
+| Auto Scaling group | An EC2 feature that keeps between a minimum and a maximum number of instances running. If an instance fails, it starts a replacement. |
 | Network mode | The task definition setting that decides how a task's containers get network access. |
 
 ---

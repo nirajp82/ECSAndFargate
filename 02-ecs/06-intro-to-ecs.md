@@ -112,7 +112,7 @@ ECS connects containers to the rest of AWS with little extra work.
 | ECS container agent | A small program on each container instance that connects it to ECS and starts or stops containers. |
 | Container runtime | The software on the server that actually runs containers, such as Docker. |
 | Capacity provider | The setting that tells ECS where its servers come from: EC2 instances, ECS Managed Instances, or Fargate. |
-| Auto Scaling group | An EC2 feature that keeps a group of instances at the right size, adding and removing instances. |
+| Auto Scaling group | An EC2 feature that keeps between a minimum and a maximum number of instances running. If an instance fails, it starts a replacement. |
 | Launch template | The recipe an Auto Scaling group uses to start new instances: AMI, instance type, and settings. |
 | Scale out / scale in | Add servers / remove servers. |
 | Managed scaling | An ECS feature where ECS decides when the Auto Scaling group adds or removes instances. |

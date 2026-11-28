@@ -78,18 +78,18 @@ AWS runs a CloudFormation stack that creates an EC2 launch template and an Auto 
 |:---|:---|
 | ECS cluster | A named group in Amazon ECS that your containers run in. It is a logical group, not a server. |
 | Container host (container instance) | An EC2 instance that runs Docker and the ECS agent and is registered with a cluster. |
-| Capacity provider | The source of compute a cluster uses: an Auto Scaling group, Fargate, or Fargate Spot. |
-| Auto Scaling group (ASG) | An Amazon EC2 Auto Scaling feature that keeps between a minimum and a maximum number of instances running. |
+| Capacity provider | The source of compute a cluster uses: an Auto Scaling group, Fargate, or Fargate Spot. ECS places tasks on it; it does not run anything itself. |
+| Auto Scaling group (ASG) | An Amazon EC2 Auto Scaling feature that keeps between a minimum and a maximum number of instances running. If an instance fails, it starts a replacement. |
 | Launch template | A saved EC2 recipe: which disk image, instance size, role, key, disk, and security group to use. |
 | On-Demand instance | An EC2 instance at the normal price, which AWS never takes back. |
 | Spot instance | A spare EC2 instance at a large discount, which AWS can take back with two minutes' warning. |
 | AMI | Amazon Machine Image: the disk image a new instance starts from. |
 | ECS-optimized AMI | An AMI from AWS with Docker and the ECS agent already installed. |
 | Instance type | The size of an EC2 instance, such as `t3.large` (2 vCPU, 8 GiB memory). |
-| IAM role | A set of AWS permissions that a machine, not a person, uses. |
+| IAM role | A set of AWS permissions that a machine, not a person, uses. Without the right role, the host is running but ECS refuses its calls. |
 | Key pair | A pair of keys for SSH: AWS keeps the public key, you keep the private key file. |
 | Root EBS volume | The main disk of an EC2 instance, stored in Amazon EBS (Elastic Block Store). |
-| Security group | A firewall attached to one resource, such as an EC2 instance. |
+| Security group | A firewall attached to one resource, such as an EC2 instance. It has allow rules only: incoming traffic is blocked unless a rule allows it, and replies come back automatically. It cannot make a private host reachable from the internet. |
 | Task | One running copy of your containers in ECS. A later lesson starts tasks. |
 | Service | An ECS setting that keeps a chosen number of tasks running. A later lesson covers services. |
 

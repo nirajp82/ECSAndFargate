@@ -37,10 +37,8 @@ All of these live in one VPC (your own private network in AWS), in one region, s
 |:---|:---|:---|
 | VPC | Your own private network in AWS, here with the addresses `10.0.0.0/16`. Nothing gets in or out until you add a door. | Holds every piece below. |
 | Subnet | A smaller block of the VPC's addresses, in one Availability Zone. Every machine sits in exactly one subnet. | Splits the VPC into internet-facing areas and hidden areas. |
-| Internet gateway | The VPC's door to the internet, open in both directions. | Connects the public subnets to the internet. |
-| NAT gateway | A one-way door that sits in a public subnet. Private machines can call out through it, but nobody outside can call in. | Lets the hidden hosts reach ECS, ECR, and software updates. |
-| Route table | A list of directions attached to a subnet, such as "traffic for anywhere else goes to the internet gateway". | Decides whether a subnet is public or private. |
-| Network ACL | A firewall on the edge of a subnet. It checks traffic in both directions, including replies. | Allows everything in this demo. Tighten it in real projects. |
+
+The tables below explain the other pieces: the two kinds of subnet, the route tables, the two gateways, and the two firewalls.
 
 #### Public subnet versus private subnet
 
@@ -51,6 +49,39 @@ All of these live in one VPC (your own private network in AWS), in one region, s
 | Can someone on the internet reach a machine there? | Yes, if the machine has a public IP address and its security group allows the traffic. | No. Even a security group open to `0.0.0.0/0` does not help, because no route leads in. |
 | What goes there in this network | The load balancer and the NAT gateway | The EC2 container hosts |
 | Use it when | The thing must be reached from the internet | The thing must stay hidden: servers, databases, container hosts |
+
+#### Route tables: the signposts
+
+A route table is a list of directions attached to a subnet. Each rule says "traffic for these addresses goes to this next stop". AWS always uses the most specific rule that matches.
+
+| Route table | Used by | Traffic inside the VPC (`10.0.0.0/16`) | Traffic for anywhere else (`0.0.0.0/0`) | Result |
+|:---|:---|:---|:---|:---|
+| `pubdemo` | Both public subnets | Stays in the VPC (`local`) | Goes to the internet gateway | The subnets are public |
+| `pridemo` | Both private subnets | Stays in the VPC (`local`) | Goes to the NAT gateway | The subnets are private, with outbound access only |
+
+A route table only points the way; it never blocks traffic. Security groups and network ACLs do the blocking. A subnet with no `0.0.0.0/0` rule cannot reach the internet at all.
+
+#### Internet gateway versus NAT gateway
+
+| | Internet gateway | NAT gateway |
+|:---|:---|:---|
+| Where it sits | Attached to the whole VPC | Inside one public subnet |
+| Who can start a connection | Both sides. Machines can call out, and the internet can call in to machines with a public IP address. | Only the private machine. The internet can send replies, but never start a connection. |
+| Does the machine need a public IP address? | Yes | No. The NAT gateway uses its own public address (an Elastic IP address). |
+| Cost | Free | About $0.045 per hour, plus about $0.045 per GB |
+| Use it when | Something must be reachable from the internet, such as the load balancer | Hidden machines must download images or updates |
+
+#### Security group versus network ACL
+
+Both are firewalls: they decide which traffic is let through.
+
+| | Security group | Network ACL |
+|:---|:---|:---|
+| What it protects | One resource, such as an EC2 host or a load balancer | A whole subnet: every machine in it |
+| Rules | Allow rules only. Anything not allowed is blocked. | Numbered allow and deny rules, checked from the lowest number until one matches |
+| Replies to allowed traffic | Let back in automatically (*stateful*) | Checked like new traffic, so you must allow them too (*stateless*) |
+| Before you add any rules | Blocks all incoming traffic and allows all outgoing traffic | The VPC's default ACL allows everything. A new custom ACL blocks everything. |
+| Use it when | Almost always: it is the main firewall for each resource | You must block an address range for a whole subnet |
 
 #### Why the hosts need outbound access
 
@@ -86,19 +117,19 @@ AWS CloudFormation reads a template file (`ECSVPC.yaml`) and creates every resou
 | Availability Zone (AZ) | One or more separate data centres inside a region. If one AZ fails, the others keep running. |
 | VPC | Virtual Private Cloud: your own private network inside AWS, in one region. |
 | CIDR block | A range of IP addresses written as `10.0.0.0/16`. A smaller number after the slash means more addresses. |
-| Subnet | A slice of the VPC's addresses that lives in one Availability Zone. |
+| Subnet | A slice of the VPC's addresses that lives in one Availability Zone. Every machine sits in exactly one subnet. |
 | Public subnet | A subnet whose route table sends internet traffic to an internet gateway. A machine there with a public IP address can be reached from the internet. |
 | Private subnet | A subnet with no route to an internet gateway. The internet can never reach a machine there; the machine can call out only through a NAT gateway. |
-| Internet gateway | The part of a VPC that connects it to the internet in both directions. |
-| NAT gateway | A managed AWS device that lets private machines start connections out to the internet, but blocks connections in. NAT stands for *network address translation*. |
-| Elastic IP address | A fixed public IP address you own until you release it. The NAT gateway uses one. |
-| Route table | A list of rules that tells traffic leaving a subnet where to go next. |
-| Network ACL | A firewall attached to a subnet. ACL stands for *access control list*. |
-| Security group | A firewall attached to one resource, such as an EC2 instance or a load balancer. |
+| Internet gateway | The VPC's door to the internet, open both ways. Machines with a public IP address can call out, and the internet can call in to them. It is free. |
+| NAT gateway | A one-way door that sits in a public subnet. Private machines can start connections out through it, but nobody on the internet can start one in. NAT stands for *network address translation*. |
+| Elastic IP address | A public IP address that stays the same until you release it. The NAT gateway uses one. It bills by the hour while you hold it. |
+| Route table | A list of directions attached to a subnet, such as "traffic for anywhere outside the VPC goes to the internet gateway". It decides whether a subnet is public or private. It does not block traffic; firewalls do that. |
+| Network ACL | A firewall on the edge of a subnet that checks every machine's traffic going in and out. It has allow and deny rules and does not remember replies. ACL stands for *access control list*. |
+| Security group | A firewall attached to one resource, such as an EC2 instance or a load balancer. It has allow rules only: incoming traffic is blocked unless a rule allows it, and replies come back automatically. |
 | Stateless / stateful | A stateless firewall checks replies as new traffic. A stateful one lets replies back in automatically. |
-| Application Load Balancer | An Elastic Load Balancing (ELB) service that spreads web requests across many containers. |
-| Auto Scaling group | An EC2 feature that keeps a chosen number of instances running and adds or removes them. |
-| VPC endpoint | A private connection from your VPC to an AWS service, without going through the internet. |
+| Application Load Balancer | An Elastic Load Balancing (ELB) service that receives web requests from users and spreads them across many containers. Users talk to it, never to the hosts. |
+| Auto Scaling group | An EC2 feature that keeps between a minimum and a maximum number of instances running. If an instance fails, it starts a replacement. |
+| VPC endpoint | A private connection from your VPC to one AWS service, such as ECR. Traffic never touches the internet, so no NAT gateway is needed for that service. |
 | AWS CloudFormation | An AWS service that builds resources from a text file you write. |
 | Template | The CloudFormation file (YAML or JSON) that lists the resources to create. |
 | Stack | The group of resources CloudFormation created from one template. You create, update, and delete them together. |
@@ -222,6 +253,7 @@ Both are firewalls, but they sit in different places and behave differently.
 | Attached to | A subnet | One resource, such as an EC2 host or a load balancer |
 | Replies | Stateless: you must allow replies in the other direction yourself | Stateful: replies are allowed back in automatically |
 | Rules | Allow and deny rules, checked from the lowest rule number up | Allow rules only |
+| Before you add any rules | The VPC's default ACL allows everything; a new custom ACL blocks everything | Blocks all incoming traffic, allows all outgoing |
 | In this network | `PublicNetworkAcl` and `PrivateNetworkAcl`, each with rule 100 allowing all traffic both ways | Created in a later lesson for the hosts and the load balancer |
 | Use it when | You need a broad block for a whole subnet, such as one bad IP range | Almost always: the main way to control access to each resource |
 
