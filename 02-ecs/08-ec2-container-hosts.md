@@ -219,6 +219,10 @@ The ECS agent runs on each EC2 container host and acts as a bridge between the E
 
 ECS itself runs in AWS's own systems, not on your instance. The agent is like a site supervisor: head office (ECS) sends instructions, and the supervisor carries them out on site and reports back. The agent is open source and itself runs as a Docker container named `ecs-agent`, started at boot by a Linux service called `ecs`.
 
+![Three container instances in two Availability Zones, each running Docker with tasks and an ECS agent; every agent talks to the Agent Communication Service of Amazon ECS, which sits on the cluster management engine and its key/value store](../images/08-ecs-agent-and-control-plane.png)
+
+*Source: [All Things Distributed: Under the Hood of Amazon EC2 Container Service](https://www.allthingsdistributed.com/2015/07/under-the-hood-of-the-amazon-ec2-container-service.html), by Werner Vogels, 2015. The orange band is Amazon ECS, which AWS runs. It keeps the state of every cluster in a key/value store, and its cluster management engine decides where tasks go. The grey boxes are your EC2 instances. On each one, Docker runs the tasks, and the ECS agent talks to ECS through its Agent Communication Service. You and your tools talk to ECS through its API. ELB is Elastic Load Balancing, which spreads user traffic across the containers.*
+
 | The agent's job | What it means |
 |:---|:---|
 | Register the instance | It tells ECS "I belong to `demo-cluster`", so the instance appears in the cluster. |
