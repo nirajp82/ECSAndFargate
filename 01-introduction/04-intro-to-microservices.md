@@ -14,7 +14,7 @@
 |:---|:---|
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
-| [1. The monolith: one big application](#1-the-monolith-one-big-application) | The traditional way of building an application |
+| [1. The monolith: one big application](#1-the-monolith-one-big-application) | The ShopCart shop as one program, and what one bug does to it |
 | [2. Microservices: small services that talk through APIs](#2-microservices-small-services-that-talk-through-apis) | Splitting the application into pieces |
 | [3. The benefits of microservices](#3-the-benefits-of-microservices) | Resilience, flexible scaling, easy deployment, and more |
 | [4. The costs of microservices](#4-the-costs-of-microservices) | What you give up, and when a monolith is the better choice |
@@ -38,7 +38,7 @@ A monolith is an application built and deployed as one single program. A microse
 |:---|:---|:---|
 | Shape | One big program | Many small programs, one job each |
 | How parts talk | Function calls inside one program | An API, usually over HTTP |
-| A bug in one part | Can crash the whole app | Stops only that one feature |
+| A bug in one part | Can crash the whole shop | Stops only that one feature |
 | Scaling | Copy the whole app | Add copies of only the busy service |
 | Releasing a change | Rebuild and redeploy everything | Redeploy one service |
 | Languages | One for the whole app | Each service can use its own |
@@ -88,14 +88,14 @@ A cloud provider supplies the platform that starts, stops, and scales your servi
 
 | Term | Plain meaning |
 |:---|:---|
-| Application | A program that people use, such as a website for a customer service team. |
-| Component | One part of an application, such as the reporting feature. |
+| Application | A program that people use, such as an online shop. |
+| Component | One part of an application, such as the shopping cart. |
 | Monolith (monolithic application) | An application built and deployed as one single program. "Monolith" means "one big stone." |
 | Microservice | A small program that does one job and runs on its own. Several microservices together make one application. |
 | API (Application Programming Interface) | An agreed list of requests one program can send to another, and the answers it gets back. |
 | Tightly coupled | Parts that depend on each other so closely that changing one forces changes in the others. |
-| CRM (Customer Relationship Management) | Software that stores and manages customer details, such as names, phone numbers, and support cases. |
-| Reporting engine | The part of an application that builds reports, such as "support cases closed this month." |
+| HTTP request | A message one program sends another over the web, such as `GET /products/42`. |
+| JSON | A common text format for data, such as `{"price": 12.50}`. |
 | Instance | One running copy of a program. Three instances means three copies running at once. |
 | Horizontal scaling | Handling more work by adding more copies of a program. Vertical scaling instead gives one copy a bigger machine. |
 | Resilience | The ability to keep working when one part fails. |
@@ -116,53 +116,84 @@ A monolith is an application whose parts all live in one program. You build, dep
 
 #### The running example
 
-A company has a **customer service application** that support agents use all day. It has four parts: a **web interface**, a **CRM tool**, a **reporting engine**, and a **database**. The web interface is the pages agents see. The CRM holds customer details, the reporting engine builds reports, and the database stores all records. This lesson follows that one app, first as a monolith and then as microservices.
+Imagine you run an online shop called **ShopCart**. Customers browse products, add them to a cart, and pay at checkout. The shop has four parts:
+
+| Part | Its job |
+|:---|:---|
+| Storefront | Shows the web pages customers see |
+| Catalog | Knows every product, its price, and its stock |
+| Cart and checkout | Holds each customer's cart and takes payment |
+| Recommendations | Suggests "customers also bought" items |
+
+All four parts are folders of code inside one program, `shopcart`, which runs on one server and uses one database. This lesson follows ShopCart first as a monolith, then as microservices.
 
 A monolith is like a combination washer-dryer. When the dryer breaks, you often lose the washer too, because they share one machine.
 
-#### Why it causes problems
+#### Let's follow what happens when one part has a bug
 
-| Drawback | What it means in the customer service app |
+1. **A developer** releases a change to the recommendations code.
+2. **The change** has a bug that uses up all the memory on the server.
+3. **The `shopcart` program** crashes, because every part runs inside it.
+4. **Customers** now cannot browse, add to cart, or pay. A bug in the least important feature stopped the whole shop.
+
+#### Why the monolith causes problems
+
+| Problem | What it means for ShopCart |
 |:---|:---|
-| Tightly coupled | The CRM code calls the reporting code directly. Changing one can break the other. |
-| Scaling issues | The CRM is slow. To speed it up, you must run a second copy of the *whole* application, including reports nobody needs more of. |
-| Deployment challenges | A developer fixes one typo in the CRM screen. The team must rebuild, retest, and redeploy everything. |
+| Tightly coupled | The checkout code calls the recommendations code directly. Changing one can break the other. |
+| Scaling issues | On sale day, only the catalog is busy. You must still run a second copy of the *whole* shop. |
+| Deployment challenges | Fixing one typo on the checkout page means rebuilding, retesting, and redeploying everything. |
 | Debugging complexity | An error could come from any of the four parts, all mixed together. |
 
 ---
 
 ### 2. Microservices: small services that talk through APIs
 
-A microservice is a small, separate program that does one job, such as customer records. The services of one application run on their own and talk to each other only through an API.
+A microservice is a small, separate program that does one job, such as the cart. The services of one application run on their own and talk to each other only through an API.
 
 Think of a restaurant kitchen. One cook does grills, another salads, another desserts, and they pass orders on the same ticket format. If the dessert cook is off sick, you can still order a steak.
 
 ![A monolith with users, threads, and posts in one Node.js API service, split into three separate microservices](../images/04-monolith-vs-microservices.png)
 
-*Source: [aws.amazon.com/microservices](https://aws.amazon.com/microservices/). On the left, one program holds every feature. On the right, each feature is its own service. A CRM application splits the same way, into a web interface, a CRM service, and a reporting service. They talk to each other through API calls.*
+*Source: [aws.amazon.com/microservices](https://aws.amazon.com/microservices/). On the left, one program holds every feature. On the right, each feature is its own service. ShopCart splits the same way, into a storefront, a catalog service, a cart service, and a recommendations service.*
+
+#### ShopCart as microservices
+
+| Service | Its job | Its own data |
+|:---|:---|:---|
+| `storefront` | Builds the web pages, by calling the other services | None |
+| `catalog` | Answers "what products exist, and what do they cost?" | Products database |
+| `cart` | Holds carts and takes payment | Carts and orders database |
+| `recommendations` | Suggests related products | Purchase history |
 
 Each service keeps its own data. Section 4 explains why.
 
-#### What an API call looks like
+#### Let's follow what happens when a customer adds a mug to the cart
 
-The web interface needs customer 42's details, so it sends this HTTP request to the CRM service:
+1. **The customer's browser** sends "add product 42 to my cart" to the `storefront` service.
+2. **The `storefront` service** sends an HTTP request to the `cart` service:
 
-```text
-GET http://crm-service/customers/42
-```
+   ```text
+   POST http://cart-service/carts/7781/items
+   {"productId": 42, "quantity": 1}
+   ```
 
-The CRM service answers in JSON, a common text format for data:
+3. **The `cart` service** asks the `catalog` service for the price:
 
-```json
-{
-  "id": 42,
-  "name": "Maria Lopez",
-  "phone": "555-0100",
-  "openCases": 2
-}
-```
+   ```text
+   GET http://catalog-service/products/42
+   ```
 
-The web interface does not know how the CRM service found that answer. It relies only on the agreed request and answer shape, and that agreement is the API. Because the services exchange only HTTP and JSON, each can use its own language. The CRM could be a .NET web API like my `MyWebApi` sample app, and the reporting service could be Python like my `Python_App`.
+4. **The `catalog` service** answers in JSON, a common text format for data:
+
+   ```json
+   { "id": 42, "name": "Blue mug", "price": 12.50, "inStock": true }
+   ```
+
+5. **The `cart` service** saves the item in its own database and answers the `storefront`.
+6. **The `storefront` service** shows "Blue mug added to your cart" to the customer.
+
+No service knows how another one does its job. Each relies only on the agreed request and answer shape, and that agreement is the API. Because the services exchange only HTTP and JSON, each can use its own language. The cart could be a .NET web API like my `MyWebApi` sample app, and recommendations could be Python like my `Python_App`.
 
 ---
 
@@ -170,29 +201,44 @@ The web interface does not know how the CRM service found that answer. It relies
 
 The benefits of microservices all come from one fact: each service runs, scales, and ships on its own. AWS lists them on its [microservices page](https://aws.amazon.com/microservices/).
 
-| Benefit | Plain meaning | In the customer service app |
-|:---|:---|:---|
-| Resilience | One broken service does not crash the others. | Reports crash, but agents can still look up and update customers. |
-| Flexible scaling | You add copies of only the busy service (*horizontal scaling*), and remove them later. | Three CRM copies on Monday mornings; extra reporting copies at month end. |
-| Easy deployment | You replace one service without touching the rest. | CRM version 2 ships with no change to the web interface or reports. |
-| Technology freedom | Each service can use its own language. | The CRM in .NET, the reports in Python. |
-| Agility | Small teams build and release in parallel. | The CRM team releases without waiting for the reports team. |
-| Reusable code | A service built for one job can serve other apps too. | The sales app reuses the CRM service. |
+#### Let's follow the same bug again
 
-Resilience works only if the web interface copes with a failed call. For example, it shows "Reports are unavailable right now" instead of an error page. Amazon ECS handles the scaling for you: you set how many copies of each service should run.
+1. **A developer** releases a change to the `recommendations` service.
+2. **The change** has the same memory bug, and the `recommendations` service crashes.
+3. **The `storefront` service** calls `recommendations`, gets no answer, and simply hides the "customers also bought" box.
+4. **Customers** still browse, add to cart, and pay. Only one small feature is missing.
+
+**Important:** Step 3 works only because the `storefront` was written to cope with a failed call. Microservices make resilience possible; they do not make it automatic.
+
+#### All the benefits
+
+| Benefit | What it means for ShopCart |
+|:---|:---|
+| Resilience | Recommendations crash, but customers can still shop. |
+| Flexible scaling | On sale day, run ten `catalog` copies and two of everything else (*horizontal scaling*). |
+| Easy deployment | A new `cart` version ships with no change to the other services. |
+| Technology freedom | The cart in .NET, recommendations in Python. |
+| Agility | The cart team releases without waiting for the catalog team. |
+| Reusable code | A mobile app reuses the same `catalog` and `cart` services. |
+
+Amazon ECS handles the scaling for you: you set how many copies of each service should run.
 
 #### Releasing a new version: deployment strategies
 
-A deployment strategy is the plan for moving requests from version 1 of one service to version 2. A load balancer (on AWS, Elastic Load Balancing) sends each request to one version, and ECS calls the four strategies `ROLLING`, `BLUE_GREEN`, `CANARY`, and `LINEAR`. A later lesson shows how to set them.
+A deployment strategy is the plan for moving requests from version 1 of one service to version 2. A load balancer (on AWS, Elastic Load Balancing) sends each request to one version. ECS calls the four strategies `ROLLING`, `BLUE_GREEN`, `CANARY`, and `LINEAR`. A later lesson shows how to set them.
 
-| Strategy | What happens with the CRM service | Use it when |
+Take the `cart` service, moving from version 1 to version 2:
+
+| Strategy | What happens | Use it when |
 |:---|:---|:---|
-| Rolling update | ECS replaces version 1 copies with version 2 copies a few at a time. Both versions answer requests for a short while. | You want the simplest release, and both versions can safely run side by side for a few minutes. |
-| Blue/green | Version 2 (green) starts as a full copy next to version 1 (blue). After checks, all requests move to green at once. Blue stays ready for a quick switch back. | You need a clean switch and a fast way back, and can pay for two full copies for a short time. |
-| Canary | A small share, such as 10%, goes to version 2 first. If it works, all remaining requests move at once. | You want a few real users to try version 2, so a bug reaches as few people as possible. |
-| Linear | Requests move in equal steps over time, such as 10% more every few minutes. | You want a slow, steady move, with time to watch each step. |
+| Rolling update | ECS replaces version 1 copies with version 2 copies a few at a time. Both versions answer for a short while. | You want the simplest release, and both versions can run side by side for a few minutes. |
+| Blue/green | Version 2 (green) starts as a full copy next to version 1 (blue). After checks, all requests move at once. | You need a clean switch and a fast way back, and can pay for two full copies briefly. |
+| Canary | A small share, such as 10%, goes to version 2 first. If it works, the rest move at once. | A few real customers should try version 2, so a bug reaches as few people as possible. |
+| Linear | Requests move in equal steps, such as 10% more every few minutes. | You want a slow, steady move, with time to watch each step. |
 
-The canary name comes from coal miners, who carried a canary to warn them of bad air. Version 2 plays the canary: if it has a bug, only a few users see it.
+**Important:** Blue/green and canary both run the new version next to the old one. The difference is how much traffic moves first: all of it (blue/green) or a small share (canary).
+
+The canary name comes from coal miners, who carried a canary to warn them of bad air. Version 2 plays the canary: if it has a bug, only a few customers see it.
 
 ---
 
@@ -200,16 +246,18 @@ The canary name comes from coal miners, who carried a canary to warn them of bad
 
 The costs of microservices are the extra work that comes from running many programs instead of one. AWS itself says a monolith "may be more appropriate in some cases" ([Implementing Microservices on AWS](https://docs.aws.amazon.com/whitepapers/latest/microservices-on-aws/microservices-on-aws.html)).
 
-| Cost | Example in the customer service app |
+| Cost | What it means for ShopCart |
 |:---|:---|
-| Network calls | The web interface now calls the CRM over the network. Each call takes longer and can time out. |
+| Network calls | Adding a mug now takes two network calls. Each takes longer than a function call and can time out. |
 | Harder debugging | One slow page might involve three services. You must trace the request across all of them. |
-| More to run | You deploy, monitor, and secure three programs instead of one. |
-| Data split across services | A task that updates the CRM and the reports must handle one update working and the other failing. |
+| More to run | You deploy, monitor, and secure four programs instead of one. |
+| Data split across services | Placing an order updates the cart database and the catalog's stock. One update can work while the other fails. |
 
 #### Why each service should own its data
 
-A shared database ties the services back together. For example, the reporting team renames a column in a shared table, and the CRM service breaks even though nobody touched its code. AWS says "each component of a microservices-based application maintains its own data" ([Distributed data management](https://docs.aws.amazon.com/whitepapers/latest/microservices-on-aws/distributed-data-management.html)). Other services ask for that data through the API. The trade-off is *eventual consistency*: data can be briefly out of date between services.
+A shared database ties the services back together. For example, the catalog team renames a column in a shared table. The `cart` service then breaks, even though nobody touched its code. AWS says "each component of a microservices-based application maintains its own data" ([Distributed data management](https://docs.aws.amazon.com/whitepapers/latest/microservices-on-aws/distributed-data-management.html)). Other services ask for that data through the API, as the `cart` service asked `catalog` for the price.
+
+The trade-off is *eventual consistency*. For a few seconds after a sale, the catalog might still show one more mug in stock than really exists.
 
 ---
 
@@ -261,15 +309,15 @@ The example voting app from my Docker Compose notes is a small microservices app
 ### Test yourself
 
 <details>
-<summary>1. The reporting service in a microservices app crashes. What can support agents still do?</summary>
+<summary>1. The recommendations service in an online shop crashes. What can customers still do?</summary>
 
-They can still use the web interface, look up and update customers in the CRM, and save records. Only reporting is unavailable.
+They can still browse, add to the cart, and pay, if the storefront hides the recommendations box when the call fails. Only recommendations are missing.
 </details>
 
 <details>
-<summary>2. The CRM part of an application is slow, but reporting is fine. How does microservices scaling differ from monolith scaling here?</summary>
+<summary>2. On sale day, the shop's catalog is slow, but checkout is fine. How does microservices scaling differ from monolith scaling here?</summary>
 
-With microservices, you add copies of only the CRM service. With a monolith, you must copy the whole application, including the reporting code.
+With microservices, you add copies of only the catalog service. With a monolith, you must copy the whole shop, including checkout and recommendations.
 </details>
 
 <details>
@@ -283,6 +331,12 @@ It is a canary deployment. Blue/green runs a full copy of version 2 and moves al
 
 Any two of these. Calls between services go over the network and can fail. Debugging means tracing a request across services. There are more programs to deploy, monitor, and secure. Data is split across services.
 </details>
+
+You should be able to explain these without looking:
+
+1. What happens to a monolith shop, and to a microservices shop, when one feature has a bug.
+2. How the storefront, cart, and catalog services work together to add an item.
+3. Why each service should own its data.
 
 ---
 
