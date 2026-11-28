@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 11: Launch a Web Server as a Task](11-launch-web-server-as-a-task.md) | [Course index](../README.md) | Lesson 13 (notes not written yet) |
+| [← Lesson 11: Launch a Web Server as a Task](11-launch-web-server-as-a-task.md) | [Course index](../README.md) | [Lesson 13: ECS Bridge Networks →](13-ecs-bridge-networks.md) |
 
 ---
 
@@ -494,4 +494,4 @@ These tasks need the `ECSDemo` cluster from [Lesson 10](10-create-an-ecs-cluster
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 11: Launch a Web Server as a Task](11-launch-web-server-as-a-task.md) | [Course index](../README.md) | Lesson 13 (notes not written yet) |
+| [← Lesson 11: Launch a Web Server as a Task](11-launch-web-server-as-a-task.md) | [Course index](../README.md) | [Lesson 13: ECS Bridge Networks →](13-ecs-bridge-networks.md) |
