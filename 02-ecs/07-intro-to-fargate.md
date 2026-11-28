@@ -142,7 +142,7 @@ AWS Fargate is a serverless way to run containers. AWS supplies and looks after 
 
 #### The running example
 
-You run MyWebApi, the .NET web API from your Docker practice, as the image `my-web-api` in Amazon ECR, in the `us-east-1` region. It runs 3 copies on a normal day, 9 at lunchtime, and 2 at night. A second program, a nightly report job, runs once, finishes, and stops (a *batch job*).
+Imagine you run MyWebApi, the .NET web API from your Docker practice, as the image `my-web-api` in Amazon ECR, in the `us-east-1` region. It runs 3 copies on a normal day, 9 at lunchtime, and 2 at night. A second program, a nightly report job, runs once, finishes, and stops (a *batch job*).
 
 #### ECS versus EKS, and where Fargate fits
 
@@ -169,7 +169,18 @@ EC2 is like renting an apartment: you pay rent whether you are there or not, and
 | Set network settings for each task | You choose a network mode | Always `awsvpc`: you choose the subnet and security group |
 | Keep the image small, and write the app to start, stop, and log correctly | You | You |
 
-The last row matters more on Fargate. Every task starts on a fresh computer, so AWS downloads your image from ECR each time, and billing starts with that download.
+**Important:** Fargate removes the servers, not the orchestrator. ECS still decides how many tasks run and replaces failed ones, exactly as on EC2.
+
+#### Let's follow what happens when Fargate starts one MyWebApi task
+
+1. **You** (or the ECS service) ask ECS to run one task from the MyWebApi task definition, with 0.5 vCPU and 1 GB.
+2. **AWS Fargate** finds a fresh computer of that size in AWS's own fleet. You never see it.
+3. **Fargate** connects the task to your subnet with its own network card and private IP address (`awsvpc` mode).
+4. **Fargate** pulls `my-web-api` from Amazon ECR. Billing starts now.
+5. **Fargate** starts the container, and ECS marks the task `RUNNING`.
+6. **When the task stops,** Fargate throws the computer away, together with its scratch disk. Billing stops.
+
+Step 4 is why the last row of the table matters more on Fargate. Every task starts on a fresh computer, so a large image means a slow start, and you pay for the download time.
 
 #### What a task looks like in a real app
 
@@ -273,6 +284,15 @@ sequenceDiagram
     ECS-->>ECS: Service retries on Fargate Spot until capacity is free
 ```
 
+#### Let's follow what happens during an interruption
+
+1. **AWS Fargate** needs the spare capacity back, and tells ECS.
+2. **ECS** sends a task state change event to Amazon EventBridge. This is the two-minute warning, and your own tools can react to it.
+3. **ECS** sends the signal `SIGTERM` to your container, meaning "please stop".
+4. **Your container** finishes its current work and saves its progress.
+5. **ECS** waits for the container's `stopTimeout`. If the container is still running after that, ECS sends `SIGKILL`, which ends it at once.
+6. **The ECS service** sees one task missing and starts a replacement on Fargate Spot, retrying until capacity is free.
+
 The stopped task shows the stop code `SpotInterruption`. The container's `stopTimeout` decides how long ECS waits after `SIGTERM` before `SIGKILL`: 30 seconds by default, 120 at most. [How `docker stop` uses SIGTERM in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/01_08_DockerCommand.md) shows the same signal on one machine.
 
 The replacement task goes back to Fargate Spot. When Spot capacity runs short, ECS keeps retrying and never swaps in regular Fargate ([Fargate Spot termination notices](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html)). A single-task service stays down until capacity returns, which is why a `base` on regular `FARGATE` (section 5) matters.
@@ -312,17 +332,12 @@ A cluster lists the providers it can use. For Fargate, `FARGATE` and `FARGATE_SP
 
 The MyWebApi service runs 10 tasks with `base` 2 on `FARGATE` and weight 1 on each provider. A task is always placed whole, so all its containers run on the same provider.
 
-```mermaid
-flowchart TD
-    A["The MyWebApi service<br/>wants 10 tasks running"] --> B["Step 1, base:<br/>the first 2 tasks go to FARGATE"]
-    B --> C["Step 2, weight 1 to 1:<br/>the other 8 tasks split evenly"]
-    C --> D["FARGATE: 2 + 4 = 6 tasks<br/>full price, never interrupted"]
-    C --> E["FARGATE_SPOT: 4 tasks<br/>cheaper, can be stopped"]
-    classDef step fill:#3d444d,stroke:#8b949e,color:#ffffff
-    classDef result fill:#1f6feb,stroke:#58a6ff,color:#ffffff
-    class A,B,C step
-    class D,E result
-```
+#### Let's follow how ECS places the 10 tasks
+
+1. **ECS** fills the base first: tasks 1 and 2 go to `FARGATE`.
+2. **ECS** shares the remaining 8 tasks by weight. The weights are 1 and 1, so each provider gets half.
+3. **`FARGATE`** gets 4 more tasks, 6 in total, at full price.
+4. **`FARGATE_SPOT`** gets 4 tasks, at the lower price, which may be interrupted.
 
 The 2 base tasks always run on regular Fargate, so a Spot interruption never takes the API down. A higher weight on `FARGATE_SPOT` saves more but puts more tasks at risk.
 
@@ -382,6 +397,12 @@ The first 2 go to `FARGATE`. The other 8 are split 1:3, so about 2 more go to `F
 
 ECS decides which tasks run and how many. Fargate supplies the machines those tasks run on. The team uses ECS with Fargate, not one instead of the other.
 </details>
+
+You should be able to explain these without looking:
+
+1. What Fargate takes over from you, and what ECS still does.
+2. What happens, step by step, when a Fargate Spot task is interrupted.
+3. How `base` and `weight` split tasks between `FARGATE` and `FARGATE_SPOT`.
 
 ---
 
