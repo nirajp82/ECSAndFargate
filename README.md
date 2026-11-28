@@ -37,5 +37,6 @@ These are my plain-English notes for each lesson. `CLAUDE.md` holds the rules fo
 | 7 | Intro to Fargate | [07-intro-to-fargate.md](02-ecs/07-intro-to-fargate.md) | Done |
 | 8 | EC2 Container Hosts | [08-ec2-container-hosts.md](02-ecs/08-ec2-container-hosts.md) | Done |
 | 9 | Configure VPC and Networking for ECS with CloudFormation | [09-configure-vpc-and-networking.md](02-ecs/09-configure-vpc-and-networking.md) | Done |
+| 9a | Extra: How traffic moves in a VPC | [09a-vpc-traffic-flows.md](02-ecs/09a-vpc-traffic-flows.md) | Done |
 | 10 | Demo: Create an ECS Cluster | [10-create-an-ecs-cluster.md](02-ecs/10-create-an-ecs-cluster.md) | Done |
 | 11 | Demo: Launch Web Server as a Task in ECS and Test | [11-launch-web-server-as-a-task.md](02-ecs/11-launch-web-server-as-a-task.md) | Done |

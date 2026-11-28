@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 8: EC2 Container Hosts](08-ec2-container-hosts.md) | [Course index](../README.md) | [Lesson 10: Create an ECS Cluster →](10-create-an-ecs-cluster.md) |
+| [← Lesson 8: EC2 Container Hosts](08-ec2-container-hosts.md) | [Course index](../README.md) | [Extra: How traffic moves in a VPC →](09a-vpc-traffic-flows.md) |
 
 ---
 
@@ -15,8 +15,8 @@
 | [Revision summary](#revision-summary) | The whole lesson on one screen |
 | [Words to know](#words-to-know) | Every term, in plain words |
 | [1. The network an EC2 cluster needs](#1-the-network-an-ec2-cluster-needs) | The VPC, the four subnets, and what lives in each |
-| [2. Why private hosts need a NAT gateway](#2-why-private-hosts-need-a-nat-gateway) | How a host with no public address reaches ECS and ECR |
-| [3. Route tables and network ACLs](#3-route-tables-and-network-acls) | The signposts and the subnet firewalls |
+| [2. Why the container hosts need a way out](#2-why-the-container-hosts-need-a-way-out) | What the hosts must reach, and the three ways to reach it |
+| [3. The route tables and ACLs in ECSDemo](#3-the-route-tables-and-acls-in-ecsdemo) | Which table each subnet uses, and the two allow-all ACLs |
 | [4. Building the network with CloudFormation](#4-building-the-network-with-cloudformation) | The template, creating the stack, and checking the result |
 | [Common mix-ups](#common-mix-ups) | Wrong ideas beginners often have |
 | [Test yourself](#test-yourself) | Four quiz questions |
@@ -27,65 +27,33 @@
 
 ### Revision summary
 
-**Why it matters:** EC2 container hosts should not be reachable from the internet, but they must still reach ECS and ECR. The network has to give them outbound access only.
+**Why it matters:** EC2 container hosts should not be reachable from the internet, but they must still reach Amazon ECS and Amazon ECR. The network gives them outbound access only.
 
-#### The network pieces
+The ideas behind this network, such as route tables and gateways, are explained step by step in [How traffic moves in a VPC](09a-vpc-traffic-flows.md).
 
-All of these live in one VPC (your own private network in AWS), in one region, spread over two Availability Zones (separate data centres).
+#### The ECSDemo network
 
-| Piece | What it is, in plain words | Its job here |
+One VPC, `10.0.0.0/16`, in Oregon (`us-west-2`), across two Availability Zones (AZs, separate data centre groups).
+
+| Subnet | Address range | What runs there |
 |:---|:---|:---|
-| VPC | Your own private network in AWS, here with the addresses `10.0.0.0/16`. Nothing gets in or out until you add a door. | Holds every piece below. |
-| Subnet | A smaller block of the VPC's addresses, in one Availability Zone. Every machine sits in exactly one subnet. | Splits the VPC into internet-facing areas and hidden areas. |
+| PublicSubnet1 (AZ 1) | `10.0.0.0/24` | The load balancer and the only NAT gateway |
+| PublicSubnet2 (AZ 2) | `10.0.1.0/24` | The load balancer |
+| PrivateSubnet1 (AZ 1) | `10.0.2.0/24` | EC2 container hosts |
+| PrivateSubnet2 (AZ 2) | `10.0.3.0/24` | EC2 container hosts |
 
-The tables below explain the other pieces: the two kinds of subnet, the route tables, the two gateways, and the two firewalls.
+#### The two route tables
 
-#### Public subnet versus private subnet
-
-| | Public subnet | Private subnet |
+| Route table | Used by | `0.0.0.0/0` (anywhere outside the VPC) goes to |
 |:---|:---|:---|
-| What makes it so | Its route table sends internet traffic (`0.0.0.0/0`) to the internet gateway. | Its route table has no route to the internet gateway. |
-| Can a machine there reach the internet? | Yes, if the machine has a public IP address. | Not by itself. It can call out, but only through a NAT gateway. |
-| Can someone on the internet reach a machine there? | Yes, if the machine has a public IP address and its security group allows the traffic. | No. Even a security group open to `0.0.0.0/0` does not help, because no route leads in. |
-| What goes there in this network | The load balancer and the NAT gateway | The EC2 container hosts |
-| Use it when | The thing must be reached from the internet | The thing must stay hidden: servers, databases, container hosts |
+| `pubdemo` | Both public subnets | The internet gateway `ECSDemoIGW` |
+| `pridemo` | Both private subnets | The NAT gateway |
 
-#### Route tables: the signposts
+Both tables also have the automatic `local` route, so all four subnets can talk to each other.
 
-A route table is a list of directions attached to a subnet. Each rule says "traffic for these addresses goes to this next stop". AWS always uses the most specific rule that matches.
+#### Why the hosts need a way out
 
-| Route table | Used by | Traffic inside the VPC (`10.0.0.0/16`) | Traffic for anywhere else (`0.0.0.0/0`) | Result |
-|:---|:---|:---|:---|:---|
-| `pubdemo` | Both public subnets | Stays in the VPC (`local`) | Goes to the internet gateway | The subnets are public |
-| `pridemo` | Both private subnets | Stays in the VPC (`local`) | Goes to the NAT gateway | The subnets are private, with outbound access only |
-
-A route table only points the way; it never blocks traffic. Security groups and network ACLs do the blocking. A subnet with no `0.0.0.0/0` rule cannot reach the internet at all.
-
-#### Internet gateway versus NAT gateway
-
-| | Internet gateway | NAT gateway |
-|:---|:---|:---|
-| Where it sits | Attached to the whole VPC | Inside one public subnet |
-| Who can start a connection | Both sides. Machines can call out, and the internet can call in to machines with a public IP address. | Only the private machine. The internet can send replies, but never start a connection. |
-| Does the machine need a public IP address? | Yes | No. The NAT gateway uses its own public address (an Elastic IP address). |
-| Cost | Free | About $0.045 per hour, plus about $0.045 per GB |
-| Use it when | Something must be reachable from the internet, such as the load balancer | Hidden machines must download images or updates |
-
-#### Security group versus network ACL
-
-Both are firewalls: they decide which traffic is let through.
-
-| | Security group | Network ACL |
-|:---|:---|:---|
-| What it protects | One resource, such as an EC2 host or a load balancer | A whole subnet: every machine in it |
-| Rules | Allow rules only. Anything not allowed is blocked. | Numbered allow and deny rules, checked from the lowest number until one matches |
-| Replies to allowed traffic | Let back in automatically (*stateful*) | Checked like new traffic, so you must allow them too (*stateless*) |
-| Before you add any rules | Blocks all incoming traffic and allows all outgoing traffic | The VPC's default ACL allows everything. A new custom ACL blocks everything. |
-| Use it when | Almost always: it is the main firewall for each resource | You must block an address range for a whole subnet |
-
-#### Why the hosts need outbound access
-
-The ECS agent on each host must talk to the ECS service, and Docker must pull images from ECR. Both are public AWS addresses. A host with no public IP address and no NAT gateway or VPC endpoints never joins the cluster.
+The ECS agent on each host must reach the ECS service, and Docker must pull images from ECR. Both live on public AWS addresses. A private host with no NAT gateway and no VPC endpoints never joins the cluster.
 
 #### When to use each way out
 
@@ -97,13 +65,13 @@ The ECS agent on each host must talk to the ECS service, and Docker must pull im
 
 #### Building it with CloudFormation
 
-AWS CloudFormation reads a template file (`ECSVPC.yaml`) and creates every resource as one *stack*. Create the stack named `ECSDemo` in the Oregon region (`us-west-2`), keep the default VPC range, and wait about five minutes for `CREATE_COMPLETE`. Deleting the stack removes everything it built.
+AWS CloudFormation reads a template file (`ECSVPC.yaml`) and creates every resource as one *stack*. Create the stack named `ECSDemo` in `us-west-2`, keep the default VPC range, and wait about five minutes for `CREATE_COMPLETE`. Deleting the stack removes everything it built.
 
 **Warning:** The NAT gateway costs about $0.045 per hour, plus about $0.045 per GB of data, and its public IP address costs $0.005 per hour. Delete the stack when you stop practising.
 
 #### Key takeaways
 
-- **A new EC2 host in a private subnet never joins the cluster:** Check that the private route table sends `0.0.0.0/0` to a NAT gateway. Without one, the ECS VPC endpoints must exist.
+- **A new EC2 host in a private subnet never joins the cluster:** Check that `pridemo` sends `0.0.0.0/0` to a NAT gateway. Without one, the ECS VPC endpoints must exist.
 - **A manager asks why the hosts have no public IP addresses:** Nobody on the internet can connect to them directly. Users reach the app only through the load balancer.
 - **The team wants production resilience:** Put one NAT gateway in each Availability Zone. Then losing one zone does not cut off the hosts in the other.
 
@@ -111,36 +79,29 @@ AWS CloudFormation reads a template file (`ECSVPC.yaml`) and creates every resou
 
 ### Words to know
 
+The networking terms (VPC, subnet, route table, internet gateway, NAT gateway, Elastic IP, security group, network ACL) are in [How traffic moves in a VPC](09a-vpc-traffic-flows.md#words-to-know).
+
 | Term | Plain meaning |
 |:---|:---|
 | Region | A geographic area where AWS runs data centres, such as Oregon (`us-west-2`). |
 | Availability Zone (AZ) | One or more separate data centres inside a region. If one AZ fails, the others keep running. |
-| VPC | Virtual Private Cloud: your own private network inside AWS, in one region. |
-| CIDR block | A range of IP addresses written as `10.0.0.0/16`. A smaller number after the slash means more addresses. |
-| Subnet | A slice of the VPC's addresses that lives in one Availability Zone. Every machine sits in exactly one subnet. |
-| Public subnet | A subnet whose route table sends internet traffic to an internet gateway. A machine there with a public IP address can be reached from the internet. |
-| Private subnet | A subnet with no route to an internet gateway. The internet can never reach a machine there; the machine can call out only through a NAT gateway. |
-| Internet gateway | The VPC's door to the internet, open both ways. Machines with a public IP address can call out, and the internet can call in to them. It is free. |
-| NAT gateway | A one-way door that sits in a public subnet. Private machines can start connections out through it, but nobody on the internet can start one in. NAT stands for *network address translation*. |
-| Elastic IP address | A public IP address that stays the same until you release it. The NAT gateway uses one. It bills by the hour while you hold it. |
-| Route table | A list of directions attached to a subnet, such as "traffic for anywhere outside the VPC goes to the internet gateway". It decides whether a subnet is public or private. It does not block traffic; firewalls do that. |
-| Network ACL | A firewall on the edge of a subnet that checks every machine's traffic going in and out. It has allow and deny rules and does not remember replies. ACL stands for *access control list*. |
-| Security group | A firewall attached to one resource, such as an EC2 instance or a load balancer. It has allow rules only: incoming traffic is blocked unless a rule allows it, and replies come back automatically. |
-| Stateless / stateful | A stateless firewall checks replies as new traffic. A stateful one lets replies back in automatically. |
 | Application Load Balancer | An Elastic Load Balancing (ELB) service that receives web requests from users and spreads them across many containers. Users talk to it, never to the hosts. |
 | Auto Scaling group | An EC2 feature that keeps between a minimum and a maximum number of instances running. If an instance fails, it starts a replacement. |
 | VPC endpoint | A private connection from your VPC to one AWS service, such as ECR. Traffic never touches the internet, so no NAT gateway is needed for that service. |
 | AWS CloudFormation | An AWS service that builds resources from a text file you write. |
 | Template | The CloudFormation file (YAML or JSON) that lists the resources to create. |
 | Stack | The group of resources CloudFormation created from one template. You create, update, and delete them together. |
+| Rollback | CloudFormation deleting what it made because one resource failed. |
 
 ---
 
 ### 1. The network an EC2 cluster needs
 
-An ECS cluster on EC2 needs a network to live in before anything else. That network is a VPC with public subnets facing the internet and private subnets hiding the container hosts.
+An ECS cluster on EC2 needs a network before anything else. That network is a VPC with public subnets facing the internet and private subnets hiding the container hosts.
 
-This lesson builds that network for the cluster used in the next lessons. Everything lives in your AWS account, in the Oregon region (`us-west-2`):
+If route tables and gateways are new to you, read [How traffic moves in a VPC](09a-vpc-traffic-flows.md) first.
+
+Imagine you want to run a web app as containers on EC2 hosts in Oregon. Users must reach the app. Nobody must reach the hosts directly. The hosts themselves must reach ECS and ECR. This lesson builds that network, named `ECSDemo`, for the cluster in the next lessons.
 
 | Part | Value | What it is |
 |:---|:---|:---|
@@ -163,45 +124,39 @@ A VPC is like an office building. Public subnets are the reception area, open to
 | PrivateSubnet1 | `10.0.2.0/24` | AZ 1 | EC2 container hosts |
 | PrivateSubnet2 | `10.0.3.0/24` | AZ 2 | EC2 container hosts |
 
-Users on the internet reach the load balancer through the internet gateway `ECSDemoIGW`. The container hosts in the private subnets reach Amazon ECS and Amazon ECR only outbound, through the NAT gateway.
+#### Why each piece goes there
 
-| What goes there | Which subnets | Why there |
-|:---|:---|:---|
-| Application Load Balancer (ELB) | Both public subnets | Users on the internet must reach it. An Application Load Balancer needs subnets in at least two AZs. |
-| NAT gateway | `PublicSubnet1` | It needs a route to the internet gateway to send traffic out. |
-| EC2 container hosts, in an Auto Scaling group | Both private subnets | Nobody on the internet can connect to them. Two AZs keep the app running if one AZ fails. |
-| Containers (ECS tasks) | On the hosts | They run on the hosts, so they sit in the private subnets too. |
+| What goes there | Why there |
+|:---|:---|
+| Application Load Balancer (ELB), in both public subnets | Users on the internet must reach it. An Application Load Balancer needs subnets in at least two AZs. |
+| NAT gateway, in `PublicSubnet1` | It needs the internet gateway to send traffic out. |
+| EC2 container hosts, in an Auto Scaling group, in both private subnets | Nobody on the internet can connect to them. Two AZs keep the app running if one AZ fails. |
+| Containers (ECS tasks), on the hosts | They run on the hosts, so they sit in the private subnets too. |
 
 Users never talk to a host directly. They send requests to the load balancer, which forwards each one to a container on a host. A later lesson builds the load balancer, the Auto Scaling group, and the tasks.
 
 ---
 
-### 2. Why private hosts need a NAT gateway
+### 2. Why the container hosts need a way out
 
-A NAT gateway lets machines in a private subnet start connections out to the internet, while nothing on the internet can start a connection in. It is like a company mailroom: staff can send letters out, and replies come back, but strangers cannot walk into the back offices.
+A container host is hidden in a private subnet, but it still has to call two AWS services that live outside the VPC.
 
-Each container host must reach two AWS services that live on public AWS addresses, outside your VPC:
+| Who on the host | Must reach | Why |
+|:---|:---|:---|
+| The ECS agent | The Amazon ECS service | To register the host in the cluster and receive tasks ([Lesson 8](08-ec2-container-hosts.md#4-the-ecs-agent)) |
+| Docker | Amazon ECR | To pull container images |
 
-- The **ECS agent** on the host must talk to the ECS service to register the host and receive tasks ([Lesson 8](08-ec2-container-hosts.md#4-the-ecs-agent)).
-- **Docker** on the host must pull container images from Amazon ECR.
+**Important:** ECS and ECR are AWS services, but they live on public AWS addresses, not inside your VPC. A host with only a private address needs a way out to reach them.
 
-A host in a private subnet has only a private address such as `10.0.2.15`. The internet cannot send replies to a private address. On the way out, the NAT gateway swaps the host's private address for its own public Elastic IP address. On the reply, it swaps the address back.
+#### Let's follow a host joining the cluster
 
-```mermaid
-sequenceDiagram
-    participant Agent as ECS agent on a host<br/>(PrivateSubnet1, 10.0.2.15)
-    participant NAT as NAT gateway<br/>(PublicSubnet1, Elastic IP)
-    participant IGW as Internet gateway
-    participant ECS as Amazon ECS service
-    Agent->>NAT: Register me in the cluster<br/>(private route table: 0.0.0.0/0 to NAT)
-    NAT->>IGW: Same request, from the NAT's public IP<br/>(public route table: 0.0.0.0/0 to IGW)
-    IGW->>ECS: Request arrives
-    ECS-->>IGW: Registered
-    IGW-->>NAT: Reply to the NAT's public IP
-    NAT-->>Agent: Reply passed back to 10.0.2.15
-```
+1. **The ECS agent** on a host in PrivateSubnet1 (`10.0.2.15`) sends "register me" to the ECS service.
+2. **The `pridemo` route table** sends `0.0.0.0/0` to the NAT gateway in PublicSubnet1.
+3. **The NAT gateway** swaps `10.0.2.15` for its Elastic IP address. The `pubdemo` route table then sends the request to the internet gateway.
+4. **The ECS service** replies to the Elastic IP address, and the NAT gateway passes the reply back to `10.0.2.15`.
+5. **The host** now appears in the cluster.
 
-Without that route, the host starts but never appears in the cluster, because the agent cannot reach ECS.
+Without the route in step 2, the host starts but never appears in the cluster. The same path, with every hop explained, is in [How traffic moves in a VPC](09a-vpc-traffic-flows.md#6-outbound-from-a-private-subnet-the-nat-gateway).
 
 #### Three ways to give hosts outbound access
 
@@ -215,47 +170,36 @@ VPC endpoints need one per service. For ECS on EC2, that means `ecs`, `ecs-agent
 
 #### EC2 hosts versus Fargate
 
-| | ECS on EC2 | ECS on Fargate |
-|:---|:---|:---|
-| What needs outbound access | Each EC2 host (for the agent and image pulls) | Each task (for image pulls and logs) |
-| In a private subnet | Needs a NAT gateway or VPC endpoints | Needs a NAT gateway or VPC endpoints too |
-| In a public subnet | The host needs a public IP | The task needs **Auto-assign public IP** turned on |
-| Use it when | You manage hosts and want them hidden behind a NAT gateway | You want no hosts; tasks still need the same way out |
+| Launch type | What needs outbound access | In a public subnet | Use it when |
+|:---|:---|:---|:---|
+| ECS on EC2 | Each EC2 host (for the agent and image pulls) | The host needs a public IP | You manage hosts and want them hidden behind a NAT gateway |
+| ECS on Fargate | Each task (for image pulls and logs) | The task needs **Auto-assign public IP** turned on | You want no hosts; tasks still need the same way out |
+
+In a private subnet, both launch types need a NAT gateway or VPC endpoints.
 
 ---
 
-### 3. Route tables and network ACLs
+### 3. The route tables and ACLs in ECSDemo
 
-A route table is a list of signposts for traffic leaving a subnet. A network ACL is a firewall on the subnet's edge that checks traffic going in and out.
+The `ECSDemo` stack creates two route tables and two network ACLs. How each kind works is explained in [How traffic moves in a VPC](09a-vpc-traffic-flows.md#2-route-tables-the-gps-for-leaving-traffic).
 
-#### Route tables: what makes a subnet public or private
+#### The route tables
 
-A subnet is public or private only because of its route table. The name `PublicSubnet1` alone does nothing.
-
-That one route decides two things:
-
-- **Public subnet:** a machine with a public IP address can reach the internet. The internet can reach it too, if its security group allows the traffic.
-- **Private subnet:** nobody on the internet can reach a machine there, even with every firewall rule open. The machine can call out only through a NAT gateway.
-
-| Route table (Name tag) | Used by | Rule for `10.0.0.0/16` | Rule for `0.0.0.0/0` (everything else) |
+| Route table (Name tag) | Used by | Rule for `10.0.0.0/16` | Rule for `0.0.0.0/0` |
 |:---|:---|:---|:---|
 | `pubdemo` | `PublicSubnet1`, `PublicSubnet2` | Stay inside the VPC (`local`) | Send to the internet gateway |
 | `pridemo` | `PrivateSubnet1`, `PrivateSubnet2` | Stay inside the VPC (`local`) | Send to the NAT gateway |
 
-AWS adds the `local` rule to every route table automatically. It lets all subnets in the VPC talk to each other. AWS always picks the most specific rule, so traffic to `10.0.2.15` stays local, and traffic to anywhere else uses `0.0.0.0/0`.
+**Important:** The route table, not the name, makes a subnet public. `PublicSubnet1` is public only because `pubdemo` sends `0.0.0.0/0` to the internet gateway.
 
-#### Network ACLs versus security groups
+#### The network ACLs
 
-Both are firewalls, but they sit in different places and behave differently.
-
-| | Network ACL | Security group |
+| Network ACL | Protects | Rules |
 |:---|:---|:---|
-| Attached to | A subnet | One resource, such as an EC2 host or a load balancer |
-| Replies | Stateless: you must allow replies in the other direction yourself | Stateful: replies are allowed back in automatically |
-| Rules | Allow and deny rules, checked from the lowest rule number up | Allow rules only |
-| Before you add any rules | The VPC's default ACL allows everything; a new custom ACL blocks everything | Blocks all incoming traffic, allows all outgoing |
-| In this network | `PublicNetworkAcl` and `PrivateNetworkAcl`, each with rule 100 allowing all traffic both ways | Created in a later lesson for the hosts and the load balancer |
-| Use it when | You need a broad block for a whole subnet, such as one bad IP range | Almost always: the main way to control access to each resource |
+| `PublicNetworkAcl` | Both public subnets | Rule 100 allows all traffic in and out |
+| `PrivateNetworkAcl` | Both private subnets | Rule 100 allows all traffic in and out |
+
+The security groups for the hosts and the load balancer come in a later lesson.
 
 **Warning:** Allow-all network ACLs are fine for practice, but they add no protection. In a real project, keep them simple and do the detailed control with security groups. A tightened ACL that forgets replies breaks connections, because ACLs are stateless.
 
@@ -363,11 +307,10 @@ aws ec2 describe-route-tables --region us-west-2 --filters Name=vpc-id,Values=vp
 
 | Wrong idea | What really happens |
 |:---|:---|
-| "A subnet named Public is public." | A subnet is public only if its route table sends `0.0.0.0/0` to an internet gateway. |
-| "A NAT gateway lets users reach my private hosts." | A NAT gateway only lets private hosts start connections out. Users reach the app through the load balancer. |
 | "Private hosts do not need internet access, because ECS is an AWS service." | ECS and ECR use public AWS addresses. Hosts need a NAT gateway or VPC endpoints to reach them. |
 | "The NAT gateway goes in the private subnet." | It goes in a public subnet, because it needs the internet gateway to send traffic out. |
 | "One NAT gateway covers both Availability Zones safely." | A standard NAT gateway lives in one AZ. If that AZ fails, hosts in the other AZ lose outbound access too. |
+| "Fargate tasks in a private subnet need no way out." | Fargate tasks pull images and send logs too, so they need a NAT gateway or VPC endpoints like EC2 hosts. |
 | "Deleting the VPC by hand is the clean-up." | Delete the CloudFormation stack. It removes every resource it made, including the billable NAT gateway and Elastic IP. |
 
 ---
@@ -387,9 +330,9 @@ Users on the internet must reach the load balancer, so it needs the internet gat
 </details>
 
 <details>
-<summary>3. You tighten a network ACL to allow only inbound port 80. Web requests arrive, but users get no reply. Why?</summary>
+<summary>3. A rule forbids any traffic to the internet. How do private hosts still reach ECS and ECR?</summary>
 
-Network ACLs are stateless. The replies go out on a high temporary port (1024-65535), so the outbound rules must allow them too.
+Through VPC endpoints: `ecs`, `ecs-agent`, `ecs-telemetry`, `ecr.api`, `ecr.dkr`, and an S3 gateway endpoint.
 </details>
 
 <details>
@@ -397,6 +340,12 @@ Network ACLs are stateless. The replies go out on a high temporary port (1024-65
 
 Delete the `ECSDemo` CloudFormation stack. CloudFormation deletes the NAT gateway, the Elastic IP, the subnets, and the VPC for you.
 </details>
+
+You should be able to explain these without looking:
+
+1. Why the hosts sit in private subnets.
+2. How a private host reaches the ECS service.
+3. What deleting the stack removes.
 
 ---
 
@@ -446,4 +395,4 @@ These tasks need the AWS CLI on your laptop, signed in to your own AWS account.
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 8: EC2 Container Hosts](08-ec2-container-hosts.md) | [Course index](../README.md) | [Lesson 10: Create an ECS Cluster →](10-create-an-ecs-cluster.md) |
+| [← Lesson 8: EC2 Container Hosts](08-ec2-container-hosts.md) | [Course index](../README.md) | [Extra: How traffic moves in a VPC →](09a-vpc-traffic-flows.md) |
