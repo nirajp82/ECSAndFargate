@@ -69,24 +69,104 @@ With Fargate, the container instances disappear from your view. AWS supplies the
 
 ### 2. Words to know
 
+The terms are grouped by topic. Each one is used somewhere on this page.
+
+#### The core pieces
+
 | Term | Plain meaning |
 |:---|:---|
 | Container image | A packaged app with its code, runtime, libraries, and settings. See [images in my Docker notes](https://github.com/nirajp82/DockerAndKubernetes/blob/main/04_DockerImage/04_01_Introduction.md). |
-| Amazon ECR | AWS's private store for container images, organised into one repository per app. |
-| Amazon ECS | AWS's own container orchestrator. It has no extra charge; you pay for the compute. |
+| Amazon ECR (Elastic Container Registry) | AWS's private store for container images, organised into one *repository* per app. |
+| Image tag | A label for one version of an image, such as `1.0`. *Tag immutability* stops anyone from reusing a tag. |
+| Orchestrator | Software that decides where containers run, keeps the right number running, and replaces any that fail. |
+| Amazon ECS (Elastic Container Service) | AWS's own orchestrator. It has no extra charge; you pay for the compute. |
+| Amazon EKS (Elastic Kubernetes Service) | AWS's other orchestrator, which runs Kubernetes. It charges a fee per cluster per hour. |
 | Cluster | A named, logical grouping of tasks and services, plus the capacity they run on, in one Region. It is a label, not hardware (section 3). |
 | Task definition | A saved recipe for a task: containers, images, CPU, memory, ports, network mode, roles. |
+| Revision | A numbered version of a task definition, such as `MyWebApi:2`. Each save makes a new one. |
 | Task | One running copy of a task definition. It holds one container or a few that run together. |
 | Container | One running process from one image, inside a task. |
+| Essential container | A container whose stop makes ECS stop the whole task. |
+| Sidecar | A small helper container that runs beside the main container in the same task, such as a log shipper. |
 | ECS service | A supervisor inside a cluster that keeps a chosen number of tasks running and replaces any that stop. It is not your app. |
-| Capacity provider | The setting that tells ECS where compute comes from: an Auto Scaling group, Fargate, or Fargate Spot. |
+| Desired count | The number of tasks an ECS service keeps running. |
+| Standalone task | A task started with **Run task**. No ECS service watches it, so nothing replaces it when it stops. |
+| Desired status / last status | What you asked ECS for (such as `RUNNING`) versus what is true right now (such as `PENDING`). |
+
+#### Where tasks run
+
+| Term | Plain meaning |
+|:---|:---|
+| Launch type | A setting on a task or service that names where it runs: `EC2`, `FARGATE`, or `EXTERNAL`. It skips capacity providers. |
+| Capacity provider | The setting that tells ECS where compute comes from: an Auto Scaling group, ECS Managed Instances, `FARGATE`, or `FARGATE_SPOT`. |
+| Capacity provider strategy | A rule that splits tasks between capacity providers. `base` is how many go to one provider first; `weight` shares out the rest. |
+| AWS Fargate | A way to run tasks where AWS manages the compute, so you never patch or scale EC2 instances. |
+| Fargate Spot | Spare Fargate capacity at up to 70% off. AWS can take it back after a two-minute warning. |
+| ECS Managed Instances | EC2 instances that AWS provisions, patches, and scales for you, while you still choose instance types such as GPUs. |
+| vCPU / CPU units | A virtual CPU, one share of a processor. ECS counts 1 vCPU as 1024 CPU units. |
+| Savings Plan | A promise to spend a fixed amount per hour for 1 or 3 years, in return for lower prices. |
+
+#### Running your own EC2 instances
+
+| Term | Plain meaning |
+|:---|:---|
+| EC2 instance | A virtual server that you rent in Amazon EC2. |
 | Container instance | An EC2 instance that runs the ECS agent and is registered to a cluster. |
 | ECS container agent | A small program on each container instance that connects it to ECS and starts or stops containers. |
-| AWS Fargate | A way to run tasks where AWS manages the compute, so you never patch or scale EC2 instances. |
-| Network mode | The task definition setting that decides how containers get network access: `bridge`, `awsvpc`, `host`, or `none`. |
-| Elastic network interface (ENI) | A virtual network interface in a VPC. It holds a private IP address and security groups. |
+| AMI (Amazon Machine Image) | The disk image an EC2 instance starts from, including its operating system. |
+| ECS-optimized AMI | An AMI from AWS with Docker and the ECS agent already installed. |
+| Auto Scaling group | An EC2 feature that keeps between a minimum and a maximum number of instances running, and replaces failed ones. |
+| Launch template | The recipe an Auto Scaling group uses to start instances: AMI, instance type, role, and disk. |
+| Instance refresh | An Auto Scaling feature that replaces running instances, a few at a time, so they pick up a new launch template version. |
+| Managed scaling | An ECS feature where ECS changes the Auto Scaling group's desired number of instances for you. |
+| Target capacity | How full, from 1 to 100 percent, managed scaling keeps the instances. 100 means no spare room. |
+| Managed termination protection | An ECS feature that stops scale-in from removing an instance that still runs tasks. |
+
+#### Permissions
+
+| Term | Plain meaning |
+|:---|:---|
+| IAM (Identity and Access Management) | The AWS service that decides who and what may do which actions in an account. |
+| IAM role | A set of permissions that an AWS resource can use, with no password. |
+| Instance role (`ecsInstanceRole`) | The role on a container instance. It lets the ECS agent call ECS and pull images from ECR. |
+| Task execution role | The role ECS uses to start a task: pull a private ECR image and send logs to CloudWatch. |
+| Task role | The role your app's code uses inside the task, for example to read from Amazon S3. |
+
+#### Networking
+
+| Term | Plain meaning |
+|:---|:---|
+| Region / Availability Zone (AZ) | A Region is an AWS area such as Oregon (`us-west-2`). An AZ is a separate group of data centres inside it. |
+| VPC (Virtual Private Cloud) | Your own isolated virtual network in AWS, in one Region. |
+| Subnet | A smaller block of a VPC's addresses, in one AZ. *Public* subnets route to an internet gateway; *private* ones do not. |
+| Route table | Rules that tell traffic leaving a subnet where to go next. |
+| Internet gateway | Connects a VPC to the internet, in both directions. |
+| NAT gateway | Lets resources in a private subnet call out to the internet, while nobody outside can call in. |
+| VPC endpoint | A private link from a VPC to one AWS service, such as ECR, with no internet path. |
 | Security group | A set of rules that acts as a virtual firewall for one resource, such as an EC2 instance or a task's ENI. |
-| Desired status / last status | What you asked ECS for (such as `RUNNING`) versus what is true right now (such as `PENDING`). |
+| Network ACL | A set of rules for a whole subnet. Unlike a security group, it checks replies too. |
+| Elastic network interface (ENI) | A virtual network interface in a VPC. It holds a private IP address and security groups. |
+| Network mode | The task definition setting that decides how containers get network access: `bridge`, `awsvpc`, `host`, or `none`. |
+| `bridge` mode | All containers on an EC2 instance share the instance's IP address. Docker's bridge network links host ports to container ports. |
+| `awsvpc` mode | Each task gets its own ENI, private IP address, and security groups. Required on Fargate. |
+| Host port / container port | The port on the EC2 instance, and the port the app listens on inside the container. A *port mapping* links them. |
+| Static / dynamic port mapping | Static fixes the host port, such as 80. Dynamic (host port 0) lets Docker pick a free one, so many copies fit on one instance. |
+| Ephemeral port range | The range Docker picks dynamic host ports from, usually 32768 to 60999 on Linux. |
+| ENI trunking (`awsvpcTrunking`) | A way to fit more `awsvpc` tasks on one EC2 instance than its ENI limit allows. ECS attaches one *trunk* ENI to the instance, and each task gets a lighter *branch* ENI on it. You turn it on with the account setting `awsvpcTrunking`. It works only on supported instance types, such as `m5.large` (not `t3`), and only on instances started after you turn it on. |
+| Application Load Balancer (ALB) | An Elastic Load Balancing (ELB) service that receives users' web requests and spreads them across healthy tasks. |
+| Target group | The list of places the ALB sends requests to. Its *target type* is `instance` (for `bridge` mode) or `ip` (for `awsvpc` mode). |
+| Health check | A regular test request the ALB sends to each target. Only healthy targets get traffic. |
+| Deregistration delay | How long the ALB keeps finishing requests to a stopping target before removing it. The default is 300 seconds. |
+
+#### Stopping tasks
+
+| Term | Plain meaning |
+|:---|:---|
+| `SIGTERM` | The signal that asks a program to shut down cleanly. `docker stop` sends it too. |
+| `SIGKILL` | The signal that stops a program at once, with no chance to clean up. |
+| `stopTimeout` | How many seconds ECS waits after `SIGTERM` before it sends `SIGKILL`. The default is 30. |
+| Hard limit / soft limit | A container's memory ceiling (`memory`) that gets it killed if crossed, and the amount ECS reserves for it (`memoryReservation`). |
+| Out-of-memory kill | Linux stopping a container that used more than its hard memory limit. |
 
 ---
 
@@ -126,12 +206,12 @@ The word "service" means three things on AWS. An *AWS service* is a product, suc
 
 **Important:** An ECS service is not your app. It is the supervisor that keeps your app's tasks running.
 
-You tell it the task definition and the desired count once. Then ECS keeps making that true:
+You give the ECS service a task definition and a desired count once. Then the ECS service keeps making that true:
 
-1. **A task crashes.** ECS sees 2 running instead of 3, and it starts a new one.
-2. **An EC2 instance dies.** ECS starts the lost tasks on other instances.
-3. **You point it at `MyWebApi:2`.** ECS replaces the old tasks a few at a time, so the app stays up.
-4. **A new task becomes healthy.** ECS adds it to the load balancer.
+1. **A task crashes.** The ECS service sees 2 running instead of 3, and it starts a new one.
+2. **An EC2 instance dies.** The ECS service starts the lost tasks on other instances.
+3. **You point the ECS service at `MyWebApi:2`.** The ECS service replaces the old tasks a few at a time, so the app stays up.
+4. **A new task becomes healthy.** The ECS service adds it to the load balancer.
 
 A task started with **Run task** has no supervisor. When it stops, nothing brings it back.
 
@@ -550,7 +630,7 @@ In `awsvpc` mode, ECS gives each task its own ENI. The ENI holds a private IP ad
 
 | Limit | What it means | Fix |
 |:---|:---|:---|
-| ENIs per instance | Each instance type allows a fixed number of ENIs, and the host uses one. A `t3.medium` allows 3, so it runs only 2 `awsvpc` tasks. | A larger instance type, or *ENI trunking* (`awsvpcTrunking`), for example 2 to 10 tasks on an `m5.large`. The `t3` family does not support trunking. |
+| ENIs per instance | Each instance type allows a fixed number of ENIs, and the host uses one. A `t3.medium` allows 3, so it runs only 2 `awsvpc` tasks. | A larger instance type, or ENI trunking (see Words to know), which raises an `m5.large` from 2 to 10 tasks. The `t3` family does not support trunking. |
 | IP addresses per subnet | Each task uses one address. AWS reserves 5 per subnet, so a `/24` has 251 usable. | Size subnets for the most tasks you expect |
 
 #### How awsvpc tasks reach the internet
