@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 14: ECS AWSVPC Networks](14-ecs-awsvpc-networks.md) | [Course index](../README.md) | Lesson 16 (notes not written yet) |
+| [← Lesson 14: ECS AWSVPC Networks](14-ecs-awsvpc-networks.md) | [Course index](../README.md) | [Lesson 16: Demo: Fargate →](16-fargate-demo.md) |
 
 ---
 
@@ -577,4 +577,4 @@ These tasks use the `ECSDemo` cluster from [Lesson 10](10-create-an-ecs-cluster.
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Lesson 14: ECS AWSVPC Networks](14-ecs-awsvpc-networks.md) | [Course index](../README.md) | Lesson 16 (notes not written yet) |
+| [← Lesson 14: ECS AWSVPC Networks](14-ecs-awsvpc-networks.md) | [Course index](../README.md) | [Lesson 16: Demo: Fargate →](16-fargate-demo.md) |
