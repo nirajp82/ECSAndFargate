@@ -225,7 +225,7 @@ A target group lists where an Application Load Balancer sends traffic. There are
 
 #### Let's follow what happens
 
-Two copies of `WebServers` run on one host. ECS gave them `10.0.2.51` and `10.0.2.52`. An ECS service registered both in the ALB's target group.
+Two copies of `WebServers` run on one host. ECS gave them `10.0.2.51` and `10.0.2.52`. An ECS service registered both in the ALB's target group. Registration, health checks, and draining work as in [Lesson 13](13-ecs-bridge-networks.md#4-how-the-load-balancer-finds-each-container). The only difference is the target: the task's IP address and port 80, not an instance ID and a host port.
 
 1. **A browser** sends a request to the Application Load Balancer in the public subnets.
 2. **The ALB** looks at its target group. It holds two entries: `10.0.2.51:80` and `10.0.2.52:80`.

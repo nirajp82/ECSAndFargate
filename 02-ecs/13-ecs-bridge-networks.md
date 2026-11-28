@@ -16,8 +16,9 @@
 | [Words to know](#words-to-know) | Every term, in plain words |
 | [1. How the bridge connects a host to its containers](#1-how-the-bridge-connects-a-host-to-its-containers) | The host's ENI, the bridge, and the container's private address |
 | [2. Static port mapping and its two limits](#2-static-port-mapping-and-its-two-limits) | One copy per host port, and one security group for every container |
-| [3. Dynamic port mapping](#3-dynamic-port-mapping) | Host port 0, the ephemeral range, and how a load balancer finds each copy |
-| [4. The NAT gateway: how hosts reach AWS services](#4-the-nat-gateway-how-hosts-reach-aws-services) | What the ECS agent and the containers must reach, and how |
+| [3. Dynamic port mapping](#3-dynamic-port-mapping) | Host port 0, the ephemeral range, and network bindings |
+| [4. How the load balancer finds each container](#4-how-the-load-balancer-finds-each-container) | Target groups, how an ECS service registers and removes each task, health checks, draining |
+| [5. The NAT gateway: how hosts reach AWS services](#5-the-nat-gateway-how-hosts-reach-aws-services) | What the ECS agent and the containers must reach, and how |
 | [Common mix-ups](#common-mix-ups) | Wrong ideas beginners often have |
 | [Test yourself](#test-yourself) | Four quiz questions |
 | [Practical notes](#practical-notes) | Cost, security, and pitfalls |
@@ -59,8 +60,21 @@
 - If that setting is missing, the range is 49153 to 65535.
 - Ports 22, 2375, 2376, and 51678 to 51680 are reserved on every host. A host can have at most 100 reserved ports.
 - Never set a fixed host port inside the ephemeral range.
-- ECS records each task's host port in its network bindings. An ECS service registers each host and port in the load balancer's target group.
-- The hosts' security group must allow the ephemeral range from the load balancer's security group.
+- ECS records each task's host port in its network bindings.
+
+#### How the load balancer finds each container
+
+ECS tracks the host ports. An ECS service tells the Application Load Balancer (ALB) about them. The ALB spreads the requests.
+
+1. The ECS service starts a task. Docker picks a free host port, such as 32770.
+2. The ECS agent reports that network binding to ECS.
+3. The ECS service registers the target, the instance ID plus host port 32770, in the ALB's target group. The target group uses target type `instance`.
+4. The ALB health-checks the target on port 32770. Once it is healthy, the ALB sends it requests.
+5. When the task stops, the service deregisters the target. The ALB drains it for the deregistration delay, 300 seconds by default, before ECS stops the task.
+
+- The service's `loadBalancers` setting names the target group, the container, and its container port.
+- Only an ECS service registers tasks. Tasks started with **Run task** are never registered.
+- The container instances' security group must allow the ephemeral range from the ALB's security group.
 
 #### Why the hosts need the NAT gateway
 
@@ -106,8 +120,11 @@ Hosts in a private subnet reach these public AWS endpoints through a NAT gateway
 | Reserved ports | Host ports that ECS never gives to a task, because the host already uses them. |
 | Network bindings | The part of a running task's details that shows which host port maps to which container port. |
 | Application Load Balancer (ALB) | A load balancer from Elastic Load Balancing (ELB). It spreads web requests across many targets. |
-| Target group | The list of places an ALB sends traffic to. In `bridge` mode, each entry is an EC2 instance plus a port. |
-| ECS service | An ECS setting that keeps a chosen number of tasks running. It also registers them with a load balancer. A later lesson covers services. |
+| Listener | The part of an ALB that waits on a port, such as HTTP 80, and forwards requests to a target group. |
+| Target group | The list of places an ALB sends traffic to. In `bridge` mode, each entry is an EC2 instance ID plus a port. |
+| Health check | A test request the ALB sends to each target, such as `GET /`. Only healthy targets receive traffic. |
+| Deregistration delay | How long the ALB lets a removed target finish its open requests before it is fully removed. The default is 300 seconds. |
+| ECS service | An ECS resource that keeps a chosen number of tasks running. It also registers them with a load balancer. A later lesson covers services in full. |
 | NAT gateway | A VPC component in a public subnet. It lets hosts in private subnets start connections out to the internet, but nothing can start a connection in. |
 | VPC endpoint | A private link from your VPC to an AWS service, so traffic does not use the internet. |
 
@@ -222,53 +239,6 @@ Docker picks an unused port from the host's *ephemeral port range*. This is a bl
 
 The picture shows two copies on one host. Port 47760 on the host leads to the first container's port 80. Port 47932 leads to the second container's port 80.
 
-#### Who keeps track of the ports
-
-Nobody wants to look up random port numbers by hand. ECS does it for you.
-
-- **ECS** records each task's host port in the task's *network bindings*. In the console, open the task, then the **Networking** tab, then **Network bindings**.
-- **An ECS service** attached to an Application Load Balancer registers each copy in the load balancer's target group, as "instance plus port". When a task stops, the service removes its entry.
-- **AWS Cloud Map**, a service discovery tool, can also be updated with the ports. A later lesson covers it.
-
-**Important:** The EC2 host does not spread traffic across the copies. The host only follows port mapping rules. The Application Load Balancer is what spreads the requests.
-
-#### Let's follow what happens
-
-Three copies of `WebServers` run on one host, `10.0.2.32`. Docker gave them host ports 32768, 32769, and 32770.
-
-1. **A browser** sends a request to the Application Load Balancer.
-2. **The ALB** looks at its target group. It holds three entries: `10.0.2.32:32768`, `10.0.2.32:32769`, and `10.0.2.32:32770`.
-3. **The ALB** picks one entry, say port 32769, and sends the request to `10.0.2.32:32769`.
-4. **The host's security group** checks that the ephemeral range is allowed from the ALB's security group.
-5. **The host's port mapping rule** sends port 32769 across the Docker bridge to the second container's port 80.
-6. **nginx** in the second container answers. The reply returns to the ALB, and the ALB returns it to the browser.
-
-```mermaid
-flowchart LR
-    B["Browser"] --> ALB["Application Load Balancer<br/>(ELB, public subnets)"]
-    subgraph HOST["EC2 container instance 10.0.2.32, private subnet"]
-        P1["Host port 32768"] --> C1["Container 1<br/>port 80"]
-        P2["Host port 32769"] --> C2["Container 2<br/>port 80"]
-        P3["Host port 32770"] --> C3["Container 3<br/>port 80"]
-    end
-    ALB --> P1
-    ALB --> P2
-    ALB --> P3
-    style ALB fill:#1f4e79,color:#ffffff
-    classDef box fill:#1f2937,stroke:#93c5fd,color:#f9fafb
-    class B,P1,P2,P3,C1,C2,C3 box
-```
-
-#### The security group rule dynamic ports need
-
-The host's security group must let the ALB reach every possible host port. A rule for port 80 alone is no longer enough.
-
-| Rule on the hosts' security group | Why |
-|:---|:---|
-| TCP 32768 to 65535, source: the ALB's security group | Covers every ephemeral port a copy might get, and only the ALB may use them |
-
-**Warning:** Do not open this range to `0.0.0.0/0`. Anyone who can reach the host could then call any container directly and skip the load balancer.
-
 #### The same with the AWS CLI
 
 You write `webservers-dynamic.json` in your practice folder. The AWS CLI reads it and sends it to ECS.
@@ -317,7 +287,170 @@ aws ecs describe-tasks --region us-west-2 --cluster ECSDemo `
 
 ---
 
-### 4. The NAT gateway: how hosts reach AWS services
+### 4. How the load balancer finds each container
+
+Dynamic port mapping solves one problem and creates another. Three copies of `WebServers` now run on one container instance, but on random host ports such as 32768, 32769, and 32770. A browser cannot guess those numbers, and they change every time a task restarts.
+
+An Application Load Balancer (ALB) solves the second problem. Clients call one fixed address, the ALB's, on port 80. The ALB forwards each request to one of the containers, on whatever host port that container has right now.
+
+**Important:** Two jobs are easy to mix up here. ECS *tracks* the host ports and tells the ALB about them. The ALB *uses* that list to spread requests. The ALB never discovers ports by itself, and the container instance never spreads traffic.
+
+#### The pieces
+
+| Piece | Service | Its job |
+|:---|:---|:---|
+| Application Load Balancer | ELB, in the public subnets | Receives every client request on one fixed address |
+| Listener | ELB, part of the ALB | Waits on a port, such as HTTP 80, and forwards requests to a target group |
+| Target group | ELB | Holds the current list of targets, and checks each one's health |
+| ECS service | ECS | Keeps the chosen number of tasks running, and adds or removes each task in the target group |
+
+#### The target group: one container instance, many targets
+
+In `bridge` mode, the target group uses the target type `instance`. Each target is an EC2 instance ID plus a port. The same instance can appear many times, once for each host port.
+
+| Target (instance ID) | Port | Which container it reaches |
+|:---|:---|:---|
+| `i-0abc123def4567890` | 32768 | Copy 1 of `WebServers` |
+| `i-0abc123def4567890` | 32769 | Copy 2 of `WebServers` |
+| `i-0abc123def4567890` | 32770 | Copy 3 of `WebServers` |
+
+The port you give the target group when you create it is only a default. ECS overrides it with each task's real host port when it registers the task.
+
+#### How the ECS service is connected to the target group
+
+You link them once, when you create the ECS service. The service definition names the target group and the container that should receive the traffic.
+
+```jsonc
+"loadBalancers": [
+  {
+    "targetGroupArn": "arn:aws:elasticloadbalancing:us-west-2:123456789012:targetgroup/WebServersTG/0123456789abcdef", // which target group to keep up to date
+    "containerName": "WebServerContainer",  // which container in the task receives traffic
+    "containerPort": 80                     // its port inside the container; ECS looks up the matching host port
+  }
+]
+```
+
+**Important:** Only an ECS service registers tasks with a load balancer. Tasks you start with **Run task** never appear in a target group, even if they use dynamic ports.
+
+#### Let's follow a new task joining the load balancer
+
+The `WebServers` service wants three tasks, and two are running. The service starts the third.
+
+1. **The ECS service** asks ECS to start one more `WebServers` task.
+2. **ECS** picks the container instance `i-0abc123def4567890` (`10.0.2.32`), which has enough free CPU and memory.
+3. **The ECS agent** on that instance tells Docker to start the container with host port 0.
+4. **Docker** picks a free port from the ephemeral range, say 32770, and maps it to container port 80.
+5. **The ECS agent** reports the network binding, host port 32770 to container port 80, back to ECS.
+6. **The ECS service** registers the target `i-0abc123def4567890` port 32770 in the target group. It uses the container name and port from `loadBalancers` to pick the right binding.
+7. **The ALB** starts health checks on that target. By default, it sends `GET /` to the same port that receives traffic, 32770.
+8. **The ALB** marks the target healthy after enough checks pass in a row. Only then does it send real requests to it.
+
+```mermaid
+sequenceDiagram
+    participant S as ECS service
+    participant A as ECS agent on the container instance
+    participant D as Docker
+    participant T as Target group (ELB)
+    participant L as ALB
+    S->>A: Start a WebServers task
+    A->>D: Run the container with host port 0
+    D-->>A: Host port 32770 maps to container port 80
+    A-->>S: Network binding 32770 to 80
+    S->>T: Register i-0abc...:32770
+    L->>D: Health check GET / on port 32770
+    D-->>L: 200 OK
+    Note over T,L: Target is healthy, so it now receives requests
+```
+
+#### Let's follow a request to one of the copies
+
+Three copies of `WebServers` run on `10.0.2.32`, on host ports 32768, 32769, and 32770.
+
+1. **A browser** sends a request to the ALB's DNS name on port 80.
+2. **The ALB's listener** on port 80 forwards it to the target group.
+3. **The ALB** picks one healthy target, say port 32769, and sends the request to `10.0.2.32:32769`.
+4. **The container instance's security group** checks that the ephemeral range is allowed from the ALB's security group.
+5. **The port mapping rule** on the container instance sends port 32769 across the Docker bridge to the second container's port 80.
+6. **nginx** in the second container answers. The reply returns to the ALB, and the ALB returns it to the browser.
+
+```mermaid
+flowchart LR
+    B["Browser"] --> ALB["Application Load Balancer<br/>(ELB, public subnets)<br/>listener on port 80"]
+    subgraph HOST["EC2 container instance 10.0.2.32, private subnet"]
+        P1["Host port 32768"] --> C1["Container 1<br/>port 80"]
+        P2["Host port 32769"] --> C2["Container 2<br/>port 80"]
+        P3["Host port 32770"] --> C3["Container 3<br/>port 80"]
+    end
+    ALB --> P1
+    ALB --> P2
+    ALB --> P3
+    style ALB fill:#1f4e79,color:#ffffff
+    classDef box fill:#1f2937,stroke:#93c5fd,color:#f9fafb
+    class B,P1,P2,P3,C1,C2,C3 box
+```
+
+#### Let's follow a task leaving the load balancer
+
+The service scales in from three tasks to two, or a deployment replaces a task.
+
+1. **The ECS service** deregisters the target, for example port 32769, from the target group.
+2. **The ALB** marks that target *draining*. It sends no new requests to it, but lets requests already in progress finish.
+3. **The ALB** waits for the *deregistration delay*, 300 seconds by default, or until those requests end.
+4. **ECS** stops the task. Docker sends `SIGTERM` to the container, then `SIGKILL` if it has not exited after the stop timeout, 30 seconds by default.
+5. **Docker** frees host port 32769. A later task may get the same number.
+
+**Important:** A target that fails its health checks is also taken out of rotation. The ECS service then stops that task and starts a new one. Set the service's *health check grace period* so a slow-starting app is not killed before it is ready.
+
+#### The security group rule dynamic ports need
+
+The container instances' security group must let the ALB reach every possible host port. A rule for port 80 alone is no longer enough, because health checks and requests both arrive on the high ports.
+
+| Rule on the container instances' security group | Why |
+|:---|:---|
+| TCP 32768 to 65535, source: the ALB's security group | Covers every ephemeral port a copy might get, and only the ALB may use them |
+
+**Warning:** Do not open this range to `0.0.0.0/0`. Anyone who can reach the container instance could then call any container directly and skip the load balancer.
+
+#### The same with the AWS CLI
+
+These commands build the load balancer pieces and a service that keeps the target group up to date. Replace every `subnet-`, `sg-`, `vpc-`, and ARN value with your own.
+
+**Warning:** An Application Load Balancer bills for every hour it exists, about $0.55 per day plus traffic. Delete it when you finish.
+
+```powershell
+# 1. A target group of type instance (bridge mode)
+#   --port 80             : only a default; ECS overrides it with each task's host port
+#   --health-check-path / : the page the ALB requests to test each target
+aws elbv2 create-target-group --region us-west-2 --name WebServersTG --target-type instance `
+  --protocol HTTP --port 80 --vpc-id vpc-0123456789abcdef0 --health-check-path /
+
+# 2. The ALB in the two public subnets, with its own security group
+aws elbv2 create-load-balancer --region us-west-2 --name WebServersALB --type application `
+  --subnets subnet-0aaaaaaaaaaaaaaa1 subnet-0aaaaaaaaaaaaaaa2 --security-groups sg-0bbbbbbbbbbbbbbbb
+
+# 3. A listener on port 80 that forwards every request to the target group
+aws elbv2 create-listener --region us-west-2 --load-balancer-arn <ALB ARN from step 2> `
+  --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn=<target group ARN from step 1>
+
+# 4. An ECS service that runs three tasks and registers each one in the target group
+#   --load-balancers : the target group, the container, and its container port
+#   --health-check-grace-period-seconds : ignore failed health checks for the first 60 seconds
+aws ecs create-service --region us-west-2 --cluster ECSDemo --service-name WebServersService `
+  --task-definition WebServers --desired-count 3 `
+  --capacity-provider-strategy capacityProvider=Infra-ECS-Cluster-ECSDemo-a1b2c3d4-AsgCapacityProvider-EXAMPLE,weight=1 `
+  --load-balancers targetGroupArn=<target group ARN from step 1>,containerName=WebServerContainer,containerPort=80 `
+  --health-check-grace-period-seconds 60
+
+# 5. See the targets ECS registered, each with its own port and health
+aws elbv2 describe-target-health --region us-west-2 --target-group-arn <target group ARN from step 1> `
+  --query "TargetHealthDescriptions[].[Target.Id,Target.Port,TargetHealth.State]" --output table
+```
+
+AWS Cloud Map, a service discovery service, can also be kept up to date with each task's host port. A later lesson covers it.
+
+---
+
+### 5. The NAT gateway: how hosts reach AWS services
 
 The NAT gateway's job is to let hosts in private subnets start connections out to the internet. [Lesson 9](09-configure-vpc-and-networking.md#2-why-the-container-instances-need-a-way-out) built it, and [How traffic moves in a VPC](09a-vpc-traffic-flows.md#6-outbound-from-a-private-subnet-the-nat-gateway) follows every hop. This section lists what actually uses it.
 
@@ -361,7 +494,7 @@ A VPC endpoint is a private link to one AWS service. [Lesson 9](09-configure-vpc
 | Wrong idea | What really happens |
 |:---|:---|
 | "With static mapping, the second copy on a host shares port 80 with the first." | The second copy cannot get port 80. ECS places it on another host, or cannot place it at all. |
-| "The EC2 host load balances traffic across the containers." | The host only follows port mapping rules. An Application Load Balancer spreads the requests. |
+| "The ALB finds the containers' ports by itself." | ECS tracks the ports, and the ECS service registers each one in the target group. The ALB only uses that list. |
 | "Dynamic port mapping lets each container have its own security group." | All containers still share the host's security group. Only `awsvpc` mode gives each task its own. |
 | "A security group rule for port 80 is enough for dynamic ports." | The host ports are high, random numbers. Allow the ephemeral range from the load balancer's security group. |
 | "Other instances can call a container on its `172.17.x.x` address." | That address exists only inside the host. Use the host's IP address and host port. |
@@ -380,7 +513,7 @@ Keep `containerPort` at 80 and set `hostPort` to 0, or leave it out. Docker then
 <details>
 <summary>2. With dynamic ports, how does a load balancer know which host port each copy uses?</summary>
 
-An ECS service registers each copy in the load balancer's target group as "instance plus port". When a task stops or starts, the service updates the target group.
+The ECS agent reports each task's host port to ECS. The ECS service then registers the instance ID plus that host port in the target group, and the ALB health-checks it before sending traffic. When a task stops, the service deregisters it.
 </details>
 
 <details>
@@ -448,15 +581,22 @@ These tasks need the `ECSDemo` cluster from [Lesson 10](10-create-an-ecs-cluster
   ```bash
   curl http://10.0.2.32:32768    # on TestEC2: use a host IP and a host port from the network bindings
   ```
+- [ ] **Put a load balancer in front.** Allow the ephemeral range on `ECSDemoSG` from the ALB's security group. Then run steps 1 to 5 of the CLI block in section 4. Open the ALB's DNS name in a browser, and run step 5 to see three targets on the same instance with different ports.
+
+  **Warning:** The ALB bills by the hour, and the service keeps three tasks running until you delete it.
 - [ ] **Clean up:**
-  1. In ECS, `ECSDemo`, **Tasks** tab, select all tasks and choose **Stop**, then **Stop all**.
-  2. Remove the ephemeral range rule from `ECSDemoSG`.
-  3. Terminate `TestEC2` and delete `TestServerSG`, as in [Lesson 11](11-launch-web-server-as-a-task.md#my-notes--practice).
-  4. In EC2, **Auto Scaling groups**, set desired capacity to 0 so the hosts terminate.
-  5. If you are not continuing today, delete the cluster and the network stack as in [Lesson 10](10-create-an-ecs-cluster.md#my-notes--practice).
+  1. If you made the service, set its desired tasks to 0 and delete `WebServersService`. Then delete the ALB `WebServersALB` and the target group `WebServersTG` in EC2, **Load balancers** and **Target groups**.
+  2. In ECS, `ECSDemo`, **Tasks** tab, select all tasks and choose **Stop**, then **Stop all**.
+  3. Remove the ephemeral range rules from `ECSDemoSG`.
+  4. Terminate `TestEC2` and delete `TestServerSG`, as in [Lesson 11](11-launch-web-server-as-a-task.md#my-notes--practice).
+  5. In EC2, **Auto Scaling groups**, set desired capacity to 0 so the hosts terminate.
+  6. If you are not continuing today, delete the cluster and the network stack as in [Lesson 10](10-create-an-ecs-cluster.md#my-notes--practice).
 
   ```powershell
   # The same cleanup with the CLI
+  aws ecs delete-service --region us-west-2 --cluster ECSDemo --service WebServersService --force  # --force: delete without scaling to 0 first
+  aws elbv2 delete-load-balancer --region us-west-2 --load-balancer-arn <ALB ARN>                   # also removes its listener
+  aws elbv2 delete-target-group --region us-west-2 --target-group-arn <target group ARN>
   aws ecs stop-task --region us-west-2 --cluster ECSDemo --task 0a1b2c3d4e5f60789abcdef012345678  # repeat for each task ID
   aws ec2 revoke-security-group-ingress --region us-west-2 --group-id sg-0123456789abcdef0 `
     --protocol tcp --port 32768-65535 --source-group sg-0fedcba9876543210                         # remove the range rule
