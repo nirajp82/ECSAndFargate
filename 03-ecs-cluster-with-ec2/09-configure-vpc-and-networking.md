@@ -33,15 +33,24 @@
 
 All of these live in one VPC (your own private network in AWS), in one region, spread over two Availability Zones (separate data centres).
 
-| Piece | What it is | What it is for |
+| Piece | What it is, in plain words | Its job here |
 |:---|:---|:---|
-| VPC | A private network, here `10.0.0.0/16` | Holds everything below |
-| Two public subnets | Address ranges with a route to the internet gateway | The load balancer and the NAT gateway |
-| Two private subnets | Address ranges with no route in from the internet | The EC2 container hosts |
-| Internet gateway | The VPC's two-way door to the internet | Lets the load balancer receive users' requests |
-| NAT gateway | A one-way door: private machines can call out, nobody can call in | Lets hosts reach ECS, ECR, and updates |
-| Route tables | Signposts that say where traffic for each address goes | Public: `0.0.0.0/0` to the internet gateway. Private: `0.0.0.0/0` to the NAT gateway. |
-| Network ACLs | Firewalls on each subnet, checked in both directions | Allow everything in this demo; tighten in real projects |
+| VPC | Your own private network in AWS, here with the addresses `10.0.0.0/16`. Nothing gets in or out until you add a door. | Holds every piece below. |
+| Subnet | A smaller block of the VPC's addresses, in one Availability Zone. Every machine sits in exactly one subnet. | Splits the VPC into internet-facing areas and hidden areas. |
+| Internet gateway | The VPC's door to the internet, open in both directions. | Connects the public subnets to the internet. |
+| NAT gateway | A one-way door that sits in a public subnet. Private machines can call out through it, but nobody outside can call in. | Lets the hidden hosts reach ECS, ECR, and software updates. |
+| Route table | A list of directions attached to a subnet, such as "traffic for anywhere else goes to the internet gateway". | Decides whether a subnet is public or private. |
+| Network ACL | A firewall on the edge of a subnet. It checks traffic in both directions, including replies. | Allows everything in this demo. Tighten it in real projects. |
+
+#### Public subnet versus private subnet
+
+| | Public subnet | Private subnet |
+|:---|:---|:---|
+| What makes it so | Its route table sends internet traffic (`0.0.0.0/0`) to the internet gateway. | Its route table has no route to the internet gateway. |
+| Can a machine there reach the internet? | Yes, if the machine has a public IP address. | Not by itself. It can call out, but only through a NAT gateway. |
+| Can someone on the internet reach a machine there? | Yes, if the machine has a public IP address and its security group allows the traffic. | No. Even a security group open to `0.0.0.0/0` does not help, because no route leads in. |
+| What goes there in this network | The load balancer and the NAT gateway | The EC2 container hosts |
+| Use it when | The thing must be reached from the internet | The thing must stay hidden: servers, databases, container hosts |
 
 #### Why the hosts need outbound access
 
@@ -78,8 +87,8 @@ AWS CloudFormation reads a template file (`ECSVPC.yaml`) and creates every resou
 | VPC | Virtual Private Cloud: your own private network inside AWS, in one region. |
 | CIDR block | A range of IP addresses written as `10.0.0.0/16`. A smaller number after the slash means more addresses. |
 | Subnet | A slice of the VPC's addresses that lives in one Availability Zone. |
-| Public subnet | A subnet whose route table sends internet traffic to an internet gateway. |
-| Private subnet | A subnet with no route to an internet gateway, so the internet cannot reach it. |
+| Public subnet | A subnet whose route table sends internet traffic to an internet gateway. A machine there with a public IP address can be reached from the internet. |
+| Private subnet | A subnet with no route to an internet gateway. The internet can never reach a machine there; the machine can call out only through a NAT gateway. |
 | Internet gateway | The part of a VPC that connects it to the internet in both directions. |
 | NAT gateway | A managed AWS device that lets private machines start connections out to the internet, but blocks connections in. NAT stands for *network address translation*. |
 | Elastic IP address | A fixed public IP address you own until you release it. The NAT gateway uses one. |
@@ -191,6 +200,11 @@ A route table is a list of signposts for traffic leaving a subnet. A network ACL
 #### Route tables: what makes a subnet public or private
 
 A subnet is public or private only because of its route table. The name `PublicSubnet1` alone does nothing.
+
+That one route decides two things:
+
+- **Public subnet:** a machine with a public IP address can reach the internet. The internet can reach it too, if its security group allows the traffic.
+- **Private subnet:** nobody on the internet can reach a machine there, even with every firewall rule open. The machine can call out only through a NAT gateway.
 
 | Route table (Name tag) | Used by | Rule for `10.0.0.0/16` | Rule for `0.0.0.0/0` (everything else) |
 |:---|:---|:---|:---|
