@@ -28,7 +28,7 @@
 
 ### Revision summary
 
-**Why it matters:** Kubernetes keeps containers running, but its control plane is hard to run well. Amazon EKS runs the control plane for you.
+**Why it matters:** Kubernetes keeps your containers running, but it needs a "brain" that decides what runs where (the *control plane*). Keeping that brain online, patched, and backed up all day is hard, full-time work. Amazon EKS does that work for you, so your team looks after only your apps and the EC2 instances that run them.
 
 #### What orchestration does
 
