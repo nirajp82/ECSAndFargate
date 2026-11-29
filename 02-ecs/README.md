@@ -137,29 +137,29 @@ The terms are grouped by topic. Each one is used somewhere on this page.
 
 #### Networking
 
-| Term | Plain meaning |
-|:---|:---|
-| Region / Availability Zone (AZ) | A Region is an AWS area such as Oregon (`us-west-2`). An AZ is a separate group of data centres inside it. |
-| VPC (Virtual Private Cloud) | Your own isolated virtual network in AWS, in one Region. |
-| Subnet | A smaller block of a VPC's addresses, in one AZ. *Public* subnets route to an internet gateway; *private* ones do not. |
-| Route table | Rules that tell traffic leaving a subnet where to go next. |
-| Internet gateway | Connects a VPC to the internet, in both directions. It is free. |
-| NAT gateway | Lets resources in a private subnet call out to the internet, while nobody outside can call in. |
-| VPC endpoint | A private link from a VPC to one AWS service, such as ECR, with no internet path. |
-| Security group | A set of rules that acts as a virtual firewall for one resource, such as an EC2 instance or a task's ENI. Replies to allowed traffic go back out automatically. |
-| Network ACL | A set of rules for a whole subnet. Unlike a security group, it checks replies too, so replies must be allowed by a rule. |
-| Elastic network interface (ENI) | A virtual network interface in a VPC. It holds a private IP address and security groups. |
-| Network mode | The task definition setting that decides how containers get network access: `bridge`, `awsvpc`, `host`, or `none`. |
-| `bridge` mode | All containers on an EC2 instance share the instance's IP address. Docker's bridge network links host ports to container ports. |
-| `awsvpc` mode | Each task gets its own ENI, private IP address, and security groups. Required on Fargate. |
-| Host port / container port | The port on the EC2 instance, and the port the app listens on inside the container. A *port mapping* links them. |
-| Static / dynamic port mapping | Static fixes the host port, such as 80. Dynamic (host port 0) lets Docker pick a free one, so many copies fit on one instance. |
-| Ephemeral port range | The range Docker picks dynamic host ports from, usually 32768 to 60999 on Linux. |
-| ENI trunking (`awsvpcTrunking`) | A way to fit more `awsvpc` tasks on one EC2 instance than its ENI limit allows. ECS attaches one *trunk* ENI to the instance, and each task gets a lighter *branch* ENI on it. You turn it on with the account setting `awsvpcTrunking`. It works only on supported instance types, such as `m5.large` (not `t3`), and only on instances started after you turn it on. |
-| Application Load Balancer (ALB) | An Elastic Load Balancing (ELB) service that receives users' web requests and spreads them across healthy tasks. |
-| Target group | The list of places the ALB sends requests to. Its *target type* is `instance` (for `bridge` mode) or `ip` (for `awsvpc` mode). |
-| Health check | A regular test request the ALB sends to each target. Only healthy targets get traffic. |
-| Deregistration delay | How long the ALB keeps finishing requests to a stopping target before removing it. The default is 300 seconds. |
+| Term | Plain meaning | Lives in or attached to |
+|:---|:---|:---|
+| Region / Availability Zone (AZ) | A Region is an AWS area such as Oregon (`us-west-2`). An AZ is a separate group of data centres inside it. | A Region is one area of the world. Each AZ sits inside one Region. |
+| VPC (Virtual Private Cloud) | Your own isolated virtual network in AWS, in one Region. | One Region. It covers every AZ in that Region. |
+| Subnet | A smaller block of a VPC's addresses, in one AZ. *Public* subnets route to an internet gateway; *private* ones do not. | One VPC, and exactly one AZ. |
+| Route table | Rules that tell traffic leaving a subnet where to go next. | One VPC. Each subnet is linked to exactly one route table. |
+| Internet gateway | Connects a VPC to the internet, in both directions. It is free. | One VPC, attached at the VPC level, so every AZ can use it. |
+| NAT gateway | Lets resources in a private subnet call out to the internet, while nobody outside can call in. | One public subnet, so one AZ. Create one per AZ for high availability. |
+| VPC endpoint | A private link from a VPC to one AWS service, such as ECR, with no internet path. | One VPC. An interface endpoint puts an ENI in each subnet you pick. A gateway endpoint is added to route tables. |
+| Security group | A set of rules that acts as a virtual firewall for one resource, such as an EC2 instance or a task's ENI. Replies to allowed traffic go back out automatically. | One VPC. It is attached to ENIs, so it protects each resource itself. |
+| Network ACL | A set of rules for a whole subnet. Unlike a security group, it checks replies too, so replies must be allowed by a rule. | One VPC. It is attached to subnets, and each subnet has exactly one. |
+| Elastic network interface (ENI) | A virtual network interface in a VPC. It holds a private IP address and security groups. | One subnet, so one AZ. It is attached to one resource at a time. |
+| Network mode | The task definition setting that decides how containers get network access: `bridge`, `awsvpc`, `host`, or `none`. | The task definition. Every task started from it uses the same mode. |
+| `bridge` mode | All containers on an EC2 instance share the instance's IP address. Docker's bridge network links host ports to container ports. | Each EC2 instance. Its tasks share the instance's ENI. |
+| `awsvpc` mode | Each task gets its own ENI, private IP address, and security groups. Required on Fargate. | Each task. Each task gets its own ENI in a subnet you choose. |
+| Host port / container port | The port on the EC2 instance, and the port the app listens on inside the container. A *port mapping* links them. | The host port is on the EC2 instance. The container port is inside the container. |
+| Static / dynamic port mapping | Static fixes the host port, such as 80. Dynamic (host port 0) lets Docker pick a free one, so many copies fit on one instance. | The container definition, inside the task definition. |
+| Ephemeral port range | The range Docker picks dynamic host ports from, usually 32768 to 60999 on Linux. | Each EC2 instance's operating system. |
+| ENI trunking (`awsvpcTrunking`) | A way to fit more `awsvpc` tasks on one EC2 instance than its ENI limit allows. ECS attaches one *trunk* ENI to the instance, and each task gets a lighter *branch* ENI on it. You turn it on with the account setting `awsvpcTrunking`. It works only on supported instance types, such as `m5.large` (not `t3`), and only on instances started after you turn it on. | An account setting in each Region. The trunk ENI is attached to each EC2 instance. |
+| Application Load Balancer (ALB) | An Elastic Load Balancing (ELB) service that receives users' web requests and spreads them across healthy tasks. | One VPC in one Region, with subnets in at least two AZs. |
+| Target group | The list of places the ALB sends requests to. Its *target type* is `instance` (for `bridge` mode) or `ip` (for `awsvpc` mode). | One VPC in one Region. The ALB sends requests to it. |
+| Health check | A regular test request the ALB sends to each target. Only healthy targets get traffic. | One target group. Each target group has its own health check settings. |
+| Deregistration delay | How long the ALB keeps finishing requests to a stopping target before removing it. The default is 300 seconds. | One target group. It is a target group setting. |
 
 #### Stopping tasks
 
