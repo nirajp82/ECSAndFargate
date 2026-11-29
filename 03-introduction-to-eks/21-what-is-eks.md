@@ -304,7 +304,7 @@ flowchart LR
 
 Green is your work, blue is AWS's work, and orange depends on the node option you choose (section 4).
 
-Each EKS cluster gets its own control plane. It is not shared with other clusters or AWS accounts. It runs in an AWS-owned account and VPC. Your worker nodes reach it through the cluster's *API server endpoint*, a URL that EKS gives each cluster.
+Each EKS cluster gets its own control plane. It is not shared with other clusters or AWS accounts. It runs in an AWS-owned account and VPC. Your worker nodes reach it through the cluster's *API server endpoint*, a URL that EKS gives each cluster. EKS also places elastic network interfaces (ENIs) in subnets you choose, so the control plane can reach the kubelets on your nodes.
 
 #### Why this division pays off
 
@@ -342,6 +342,23 @@ With Auto Mode, AWS does the node work. AWS:
 The nodes are still EC2 instances in your account, but you cannot connect to them with SSH or Session Manager.
 
 **Important:** In Auto Mode you pay for the EC2 instances plus an Auto Mode fee for each instance. It is not free on top of EC2.
+
+#### What the console asks for
+
+When you create a cluster in the EKS console (EKS, **Clusters**, **Create cluster**), **Quick configuration (with EKS Auto Mode)** is the default. It asks for only six things.
+
+![EKS console Configure cluster page with Quick configuration (with EKS Auto Mode) selected, showing the Name, Kubernetes version, Cluster IAM role, Node IAM role, VPC, and Subnets fields](../images/21-eks-create-cluster-auto-mode.png)
+
+| Field | What it means |
+|:---|:---|
+| Name | The cluster's name. You cannot change it later. |
+| Kubernetes version | The version the control plane runs. Pick the newest one offered, so standard support lasts longest. |
+| Cluster IAM role | An IAM role the control plane uses to manage AWS resources in your account, such as EC2 instances and load balancers. You cannot change it later. |
+| Node IAM role | An IAM role each node's EC2 instance uses to join the cluster and pull images. |
+| VPC | Your VPC, where the nodes run. |
+| Subnets | Where the control plane places its ENIs, and where nodes can run. Pick subnets in at least two Availability Zones. |
+
+**Custom configuration** shows every setting, and lets you turn Auto Mode off and add node groups later.
 
 #### Comparing the four options
 
@@ -538,9 +555,7 @@ You should be able to explain these without looking:
 
 - [ ] Draw the control plane and the worker nodes from memory. Label the four control plane parts and the three node parts.
 - [ ] Explain, out loud, what happens to running pods when the control plane is unreachable.
-- [ ] Open the EKS console, choose **Create cluster**, and read the **Quick configuration (with EKS Auto Mode)** form. Choose **Cancel** at the end, so nothing is created or billed.
-
-  <!-- IMAGE: EKS console, Create cluster page with Quick configuration (with EKS Auto Mode) selected -> images/21-eks-create-cluster-auto-mode.png -->
+- [ ] Open the EKS console, choose **Create cluster**, and read the **Quick configuration (with EKS Auto Mode)** form shown in section 4. Choose **Cancel** at the end, so nothing is created or billed.
 - [ ] Work out the yearly control plane cost of one cluster on standard support, then on extended support.
 - [ ] After lesson 24 installs eksctl and kubectl, create a small Auto Mode cluster, then delete it.
 
