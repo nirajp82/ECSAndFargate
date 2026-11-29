@@ -306,6 +306,31 @@ Green is your work, blue is AWS's work, and orange depends on the node option yo
 
 Each EKS cluster gets its own control plane. It is not shared with other clusters or AWS accounts. It runs in an AWS-owned account and VPC. Your worker nodes reach it through the cluster's *API server endpoint*, a URL that EKS gives each cluster. EKS also places elastic network interfaces (ENIs) in subnets you choose, so the control plane can reach the kubelets on your nodes.
 
+#### What a running cluster shows
+
+After EKS creates the cluster, its page in the EKS console (EKS, **Clusters**, then the cluster name) shows what AWS now runs for you. Account details are blacked out below.
+
+![EKS console overview of a new Auto Mode cluster: status Active, Kubernetes version 1.34, standard support period, API server endpoint, cluster IAM role, EKS Auto Mode enabled, and control plane scaling tier Standard](../images/21-eks-cluster-overview.png)
+
+| Field | What it means |
+|:---|:---|
+| Status: Active | The control plane is running and accepts requests. The $0.10 hourly fee runs from now. |
+| Support period | The date standard support for this Kubernetes version ends. After it, the fee rises to $0.60 per hour unless you upgrade. |
+| API server endpoint | The URL that kubectl and your nodes send every request to. |
+| Cluster IAM role ARN | The IAM role the control plane uses to act in your account. |
+| EKS Auto Mode: Enabled | AWS runs the worker nodes. The Node IAM role next to it is what each node uses. |
+| Control plane scaling tier: Standard | EKS scales the control plane up as needed. Paid *provisioned* tiers keep a larger minimum size for very busy clusters. |
+
+You can see the same details from the AWS CLI:
+
+```powershell
+# Ask EKS for the cluster's status, version, and API server endpoint
+#   --name      the cluster name
+#   --region    the Region the cluster lives in
+#   --query     keep only these fields from the long JSON answer
+aws eks describe-cluster --name demo-auto --region us-west-2 --query "cluster.{status:status,version:version,endpoint:endpoint}"
+```
+
 #### Why this division pays off
 
 - Your team spends its time on apps, not on etcd backups and upgrades.
