@@ -108,7 +108,7 @@ If the control plane is unreachable, running containers keep running. Nothing ne
 | Container runtime | The program on a worker node that actually starts and stops containers. EKS uses containerd. |
 | kube-proxy | A program on each worker node that sets network rules so traffic reaches the right pod. |
 | API server endpoint | The URL EKS gives each cluster. kubectl and the worker nodes send every request to it. |
-| kubectl | The command-line tool you use to talk to the API server. Lesson 24 installs it. |
+| kubectl | The command-line tool you use to talk to the API server. [Lesson 24](24-install-kubectl-and-eksctl.md) installs it. |
 | Availability Zone (AZ) | One or more separate data centers inside an AWS Region, with their own power and network. |
 | Quorum | A majority of etcd members, here two of three. etcd saves changes only while a quorum agrees. |
 | Self-managed nodes | Worker nodes on EC2 instances that you launch, patch, and scale yourself. |
@@ -610,7 +610,7 @@ You should be able to explain these without looking:
 - [ ] Explain, out loud, what happens to running pods when the control plane is unreachable.
 - [ ] Open the EKS console, choose **Create cluster**, and read the **Quick configuration (with EKS Auto Mode)** form from section 4. Choose **Cancel** at the end, so nothing is created or billed.
 - [ ] Work out the yearly control plane cost of one cluster on standard support, then on extended support.
-- [ ] After Lesson 24 installs eksctl and kubectl, create a small Auto Mode cluster, then delete it.
+- [ ] After [Lesson 24](24-install-kubectl-and-eksctl.md) installs eksctl and kubectl, create a small Auto Mode cluster, then delete it.
 
   **Warning:** This creates a billable EKS cluster ($0.10 per hour) and, once pods run, billable EC2 instances. Delete it the same day.
 

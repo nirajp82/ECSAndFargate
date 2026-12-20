@@ -56,7 +56,7 @@ Quick refresher for the whole section: [Section 2 refresher](02-ecs/README.md)
 | 21 | What is EKS? | [21-what-is-eks.md](03-introduction-to-eks/21-what-is-eks.md) | Done |
 | 22 | Install the AWS CLI | | |
 | 23 | EKS Basics | | |
-| 24 | Install kubectl and eksctl | | |
+| 24 | Install kubectl and eksctl | [24-install-kubectl-and-eksctl.md](03-introduction-to-eks/24-install-kubectl-and-eksctl.md) | Done |
 | 25 | Pods, Services, and Nodes | | |
 | 26 | Understanding Kubernetes Pods | | |
 | 27 | Understanding Kubernetes Deployments | | |
