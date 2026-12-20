@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| Lesson 23 (notes not written yet) | [Course index](../README.md) | Lesson 25 (notes not written yet) |
+| Lesson 23 (notes not written yet) | [Course index](../README.md) | [Pods, Services, and Nodes →](25-pods-services-and-nodes.md) |
 
 ---
 
@@ -453,4 +453,4 @@ $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| Lesson 23 (notes not written yet) | [Course index](../README.md) | Lesson 25 (notes not written yet) |
+| Lesson 23 (notes not written yet) | [Course index](../README.md) | [Pods, Services, and Nodes →](25-pods-services-and-nodes.md) |
