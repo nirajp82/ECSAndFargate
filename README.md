@@ -58,7 +58,7 @@ Quick refresher for the whole section: [Section 2 refresher](02-ecs/README.md)
 | 23 | EKS Basics | | |
 | 24 | Install kubectl and eksctl | [24-install-kubectl-and-eksctl.md](03-introduction-to-eks/24-install-kubectl-and-eksctl.md) | Done |
 | 25 | Pods, Services, and Nodes | [25-pods-services-and-nodes.md](03-introduction-to-eks/25-pods-services-and-nodes.md) | Done |
-| 26 | Understanding Kubernetes Pods | | |
+| 26 | Understanding Kubernetes Pods | [26-understanding-kubernetes-pods.md](03-introduction-to-eks/26-understanding-kubernetes-pods.md) | Done |
 | 27 | Understanding Kubernetes Deployments | | |
 
 (Section 3 has 19 items in total, including 5 role plays. The lessons after 27 will be added when the rest of the list is pasted in.)

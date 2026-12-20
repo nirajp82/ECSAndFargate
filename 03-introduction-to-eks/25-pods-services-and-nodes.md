@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Install kubectl and eksctl](24-install-kubectl-and-eksctl.md) | [Course index](../README.md) | Lesson 26 (notes not written yet) |
+| [← Install kubectl and eksctl](24-install-kubectl-and-eksctl.md) | [Course index](../README.md) | [Understanding Kubernetes Pods →](26-understanding-kubernetes-pods.md) |
 
 ---
 
@@ -429,4 +429,4 @@ You should be able to explain these without looking:
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Install kubectl and eksctl](24-install-kubectl-and-eksctl.md) | [Course index](../README.md) | Lesson 26 (notes not written yet) |
+| [← Install kubectl and eksctl](24-install-kubectl-and-eksctl.md) | [Course index](../README.md) | [Understanding Kubernetes Pods →](26-understanding-kubernetes-pods.md) |
