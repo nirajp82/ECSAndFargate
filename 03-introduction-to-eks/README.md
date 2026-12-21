@@ -36,7 +36,8 @@ At the end, you will find [each goal explained in your own words](#the-five-lear
 |:---|:---|
 | Image | Your application packaged with everything it needs to run. It is a stored file, so nothing runs yet. Think of it as a recipe. |
 | Container | One running copy of an image. Think of it as a dish cooked from the recipe. |
-| Pod | A wrapper that Kubernetes puts around one or more containers, usually just one. Kubernetes never runs a container on its own; it always runs a pod. Think of it as the plate the dish is served on. |
+| Pod | A wrapper that Kubernetes puts around one or more containers. Kubernetes never runs a container on its own; it always runs a pod. Think of it as the plate the dish is served on. |
+| Sidecar container | A helper container in the same pod as your application, such as one that sends your application's logs to a log service. It starts, stops and moves with your application's container. |
 | Worker node | An EC2 instance (a computer in AWS) that runs your pods. |
 | Cluster | The whole Kubernetes environment: the Control Plane and the worker nodes. |
 | Control Plane | The management part of Kubernetes. It keeps track of what should be running and organises the work. AWS runs it for you in EKS. |
@@ -52,7 +53,7 @@ At the end, you will find [each goal explained in your own words](#the-five-lear
 
 **Remember:** an image is stored, and a container is that image running. A container runs inside a pod. A pod runs on a worker node. Worker nodes are part of a cluster.
 
-**Important:** People often say "pod" and "container" as if they meant the same thing, because most pods hold exactly one container. They are still different things. The container is your running application. The pod is the wrapper that Kubernetes schedules, starts and replaces.
+**Important:** People often say "pod" and "container" as if they meant the same thing, because a simple pod holds just one container. They are still different things. A pod can also hold helper containers, such as a sidecar container, next to your application's container. The container is your running application. The pod is the wrapper that Kubernetes schedules, starts and replaces, with all its containers together.
 
 ---
 
@@ -240,7 +241,7 @@ Imagine your cluster has three EC2 instances.
 
 - **The Scheduler does not create EC2 instances**, and it does not install Linux or Windows. It only chooses from instances that already joined the cluster.
 - **If no EC2 instance fits, the pod waits.** Kubernetes marks it `Pending`. With EKS Auto Mode, AWS can add an EC2 instance, and then the pod is placed.
-- **A pod can hold more than one container.** Containers in the same pod share one IP address, so they must use different ports.
+- **A pod can hold more than one container**, such as your application plus a sidecar container. Containers in the same pod share one IP address, so they must use different ports. The Scheduler places the whole pod on one worker node, so all its containers run on the same EC2 instance.
 
 ---
 
