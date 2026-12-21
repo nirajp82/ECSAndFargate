@@ -142,6 +142,24 @@ That is all. Amazon ECR only stores the image. The cluster does not know about i
 4. The Deployment creates a **ReplicaSet**. The ReplicaSet's only job is to keep exactly three copies.
 5. The ReplicaSet creates three copies (pods). At this moment they exist only on paper. They are not on any EC2 instance yet.
 
+#### How the Deployment says where to download the image
+
+The Deployment has an `image` line. It holds the image's full address, and the first part of the address says where to download it from.
+
+```yaml
+containers:
+  - name: my-web-api
+    image: 123456789012.dkr.ecr.us-west-2.amazonaws.com/my-web-api:1.0
+```
+
+| Part of the address | What it tells you |
+|:---|:---|
+| `123456789012.dkr.ecr.us-west-2.amazonaws.com` | **Where**: Amazon ECR, in AWS account 123456789012, in the Oregon region (`us-west-2`) |
+| `my-web-api` | **Which image**: the image's name in Amazon ECR |
+| `1.0` | **Which version**: the tag |
+
+If the address has no "where" part, such as `image: nginx:1.27`, the image comes from **Docker Hub**. The kubelet on the chosen EC2 instance reads this address and downloads the image from there (Stage 3).
+
 **Good to know:**
 
 - You only write the Deployment. Kubernetes creates the ReplicaSet and the copies for you.
