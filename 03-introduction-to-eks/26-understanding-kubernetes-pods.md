@@ -4,7 +4,7 @@
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Pods, Services, and Nodes](25-pods-services-and-nodes.md) | [Course index](../README.md) | Lesson 27 (notes not written yet) |
+| [← Pods, Services, and Nodes](25-pods-services-and-nodes.md) | [Course index](../README.md) | [Understanding Kubernetes Deployments →](27-understanding-kubernetes-deployments.md) |
 
 ---
 
@@ -366,4 +366,4 @@ You should be able to explain these without looking:
 
 | Previous | Course | Next |
 |:---|:---:|---:|
-| [← Pods, Services, and Nodes](25-pods-services-and-nodes.md) | [Course index](../README.md) | Lesson 27 (notes not written yet) |
+| [← Pods, Services, and Nodes](25-pods-services-and-nodes.md) | [Course index](../README.md) | [Understanding Kubernetes Deployments →](27-understanding-kubernetes-deployments.md) |
