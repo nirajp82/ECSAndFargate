@@ -6,7 +6,9 @@
 |:---|:---:|---:|
 | [← Section 2 summary](../02-ecs/README.md) | [Course index](../README.md) | [First lesson: What is EKS? →](21-what-is-eks.md) |
 
-This page sums up Section 3 around five goals. Read it top to bottom in about ten minutes. Each part links to the lessons that teach it in full.
+This page explains Section 3 in plain words, one goal at a time. Each goal starts with a short answer, then a picture, then the steps. The lessons linked at the end of each goal have the full detail.
+
+The pictures come from the official Kubernetes documentation (kubernetes.io, licensed CC BY 4.0).
 
 ---
 
@@ -14,365 +16,297 @@ This page sums up Section 3 around five goals. Read it top to bottom in about te
 
 After this section, you should be able to:
 
-1. [Clearly explain the relationship between container, pod, worker node, and cluster.](#1-container-pod-worker-node-cluster)
-2. [Explain the role of the control plane in scheduling and orchestration.](#2-the-control-plane-schedules-and-orchestrates)
-3. [Explain how a Deployment and a ReplicaSet enforce desired state.](#3-deployments-and-replicasets-enforce-desired-state)
-4. [Explain how scaling works when traffic increases.](#4-scaling-when-traffic-increases)
-5. [Explain how a Service of type LoadBalancer exposes pods to external traffic.](#5-a-loadbalancer-service-exposes-pods)
+1. [Explain how a container, a pod, a worker node, and a cluster fit together.](#goal-1-container-pod-worker-node-cluster)
+2. [Explain what the control plane does to place and look after your app.](#goal-2-what-the-control-plane-does)
+3. [Explain how a Deployment and a ReplicaSet keep the right number of copies running.](#goal-3-deployment-and-replicaset-keep-the-right-number-running)
+4. [Explain how scaling works when traffic goes up.](#goal-4-scaling-when-traffic-goes-up)
+5. [Explain how a LoadBalancer Service lets customers reach your app.](#goal-5-how-customers-reach-your-app)
 
-Also on this page: [6. Follow the whole journey](#6-follow-the-whole-journey-from-image-to-load-balanced-app), [Tools](#tools), [Common mix-ups](#common-mix-ups), and [Lessons in this section](#lessons-in-this-section).
+Also on this page: [The whole journey in one story](#the-whole-journey-in-one-story), [Common mix-ups](#common-mix-ups), [Lessons in this section](#lessons-in-this-section).
 
 ---
 
-### 1. Container, pod, worker node, cluster
+### Goal 1: Container, pod, worker node, cluster
 
-Each layer sits inside the next one. A container runs inside a pod, a pod runs on a worker node, and worker nodes make up a cluster.
+**Short answer:** Your app runs in a **container**. Kubernetes always puts the container inside a **pod**. The pod runs on a **worker node**, which on EKS is an EC2 instance. Many worker nodes, plus the "brain" that manages them, make a **cluster**.
 
-| Layer | What it is | On Amazon EKS |
-|:---|:---|:---|
-| Container | A running copy of an image | Its image comes from Amazon ECR or Docker Hub |
-| Pod | The smallest thing Kubernetes runs: one or more containers | Gets one private IP address from your VPC |
-| Worker node | A computer that runs pods | An EC2 instance in your VPC, or Fargate |
-| Cluster | The worker nodes plus the control plane that manages them | One AWS Region |
+Think of boxes inside boxes:
 
-![Your application is built into a Docker image, stored in Amazon ECR, and run as a pod on a worker node, which is an EC2 instance](../images/26-image-to-pod.png)
+| Box | What it is, in plain words |
+|:---|:---|
+| Container | Your running app, made from an image |
+| Pod | A small wrapper around the container. It gets its own IP address. |
+| Worker node | A computer (an EC2 instance) that runs many pods |
+| Cluster | All the worker nodes, plus the control plane that manages them |
 
-Rules to remember:
+#### The cluster
 
-- Kubernetes never runs a container on its own. Every container runs inside a pod.
-- All containers in one pod share its IP address. They reach each other at `localhost`, so each must use a different port.
-- Separate pods can all use the same port, such as 80, because each pod has its own IP address.
-- A pod always runs whole on one worker node. Most pods hold one container.
+![A Kubernetes cluster: one control plane in the middle, and several nodes around it](../images/section3-cluster.png)
 
-#### How a container gets wrapped in a pod
+The small shape in the middle is the **control plane**, the brain. The big shapes are the **worker nodes**, where your app runs.
 
-The container is not converted into a pod. The pod is created first, as an empty shell with its own network. The container is then started inside that shell.
+#### Inside one worker node
 
-Think of a hotel. The pod is the room, with one room number (the IP address). The containers are the guests. The room exists before the guests check in, and every guest in it shares the room number.
+![One node holding four pods. Each pod has its own IP address, such as 10.10.10.1, and holds one or more containers](../images/section3-node-and-pods.png)
 
-##### Let's follow what happens on the worker node
+One worker node holds several pods. Each pod has its own IP address. Most pods hold one container. A pod can hold two when they must work closely together.
 
-1. A pod record names the image `my-web-api:1.0` and port 8080. The scheduler has assigned it to node 1.
-2. The kubelet on node 1 sees the new pod, and asks containerd to create the pod's shell (its *sandbox*).
-3. containerd creates the sandbox: a private network space for the pod, held open by a tiny "pause" container.
-4. The Amazon VPC CNI plugin gives that network space one private IP address from the VPC, such as `10.0.1.15`.
-5. containerd pulls `my-web-api:1.0` from Amazon ECR, then starts the container *inside* the sandbox.
-6. The container now uses the pod's IP address. A second container in the same pod would join the same space, on another port.
+#### Step by step: how a container gets into a pod
 
-So "wrapping" means this: every container in a pod lives inside the pod's one network space and shares its address.
+1. You build your app into an **image**, and store it in **Amazon ECR** (AWS's storage for images).
+2. You tell Kubernetes: "run this image".
+3. Kubernetes creates a **pod** first, and gives it an IP address.
+4. The worker node downloads the image from Amazon ECR.
+5. The worker node starts the container **inside** that pod.
+
+So the container is not "turned into" a pod. The pod is the wrapper, and the container runs inside it.
+
+#### Good to know
+
+- Containers in the same pod share one IP address. So each one must use a different port, such as 80 and 8080.
+- Different pods can all use port 80, because each pod has its own IP address.
+- A whole pod always runs on one worker node.
 
 #### Say it in your own words
 
-"An image is stored in a registry such as Amazon ECR. When Kubernetes runs it, it first creates a pod, a shell with one IP address. Then it starts the container inside that shell. The pod runs on a worker node, which on EKS is an EC2 instance, and many worker nodes plus the control plane form the cluster."
+"My image is stored in Amazon ECR. When Kubernetes runs it, it creates a pod and starts my container inside it. The pod runs on a worker node, which is an EC2 instance. All the worker nodes, plus the control plane, make the cluster."
 
 Full lessons: [Lesson 25](25-pods-services-and-nodes.md), [Lesson 26](26-understanding-kubernetes-pods.md).
 
 ---
 
-### 2. The control plane schedules and orchestrates
+### Goal 2: What the control plane does
 
-The control plane is the cluster's "brain". It stores what you asked for, decides which worker node runs each pod, and fixes any difference between what you asked for and what is running. On EKS, AWS runs it for you.
+**Short answer:** The control plane is the cluster's brain. It decides **which worker node** runs each pod, and it keeps checking that everything is running the way you asked. If something breaks, it fixes it. On EKS, AWS runs the control plane for you.
 
-| Part | Its job |
+Think of a restaurant manager. The manager does not cook. The manager decides which cook makes each dish, and checks that every order gets made.
+
+![The control plane holds the API server, scheduler, controller manager, and etcd. Each node runs a kubelet and kube-proxy, and talks to the API server](../images/section3-control-plane.png)
+
+#### The four parts of the brain
+
+| Part | Its job, in plain words |
 |:---|:---|
-| API server | The front door. Every request from you, kubectl, and the nodes goes through it. |
-| etcd | The database. It stores the desired state and the current state. |
-| Scheduler | Picks a worker node with enough free CPU, memory, and IP addresses for each new pod. |
-| Controller manager | Compares desired with current state, and asks for fixes when they differ. |
+| API server | The front desk. Every request, from you or from the nodes, goes through it. |
+| etcd | The notebook. It remembers what you asked for, and what is running now. |
+| Scheduler | Picks a worker node for each new pod. |
+| Controller manager | Keeps checking "what I asked for" against "what is running", and fixes any difference. |
 
-On each worker node, the *kubelet* asks the API server which pods belong there, and *containerd* starts their containers.
+Each worker node has a helper called the **kubelet**. It asks the control plane "what should I run?", then starts those pods.
 
-#### Let's follow what happens when you ask for pods
+#### Step by step: what happens when you ask for pods
 
-1. You run `kubectl apply`. kubectl sends the file to the cluster's API server endpoint.
-2. The API server checks you are allowed, and saves the desired state in etcd.
-3. A controller sees pods wanted but missing, and creates pod records.
-4. The scheduler picks a worker node for each pod, and records its choice.
-5. The kubelet on each chosen node sees its new pod. containerd pulls the image and starts the container.
-6. The kubelet reports "running", and the API server saves that in etcd.
+1. You type a `kubectl` command. kubectl is the tool that sends your request to the control plane.
+2. The API server writes down what you want, for example "three pods".
+3. The controller manager notices that three pods are wanted, but none exist. It creates them.
+4. The scheduler looks for worker nodes with enough free room, and picks one for each pod.
+5. The kubelet on each picked node starts the pod.
 
-#### How the scheduler picks a node
+#### Placing pods versus sending traffic
 
-*Scheduling* means choosing a worker node for each new pod. The scheduler does it in two rounds.
+**Important:** Placing pods and sending customer traffic are two different jobs.
 
-1. **Filter.** It drops every node that cannot run the pod. Examples: not enough free CPU or memory for the pod's requests, already at its maximum number of pods, or a missing label the pod asks for.
-2. **Score.** It ranks the nodes that are left. For example, it prefers nodes that spread the app's pods apart, and nodes with more free room.
-3. **Bind.** It records the winner through the API server: "pod 3 runs on node 2".
-4. If no node passes the filter, the pod waits as `Pending`. EKS Auto Mode then adds an EC2 instance.
+| Question | Who answers it |
+|:---|:---|
+| Which worker node should this pod **run** on? | The scheduler, inside the control plane |
+| Which pod should this customer **request** go to? | The Service and its load balancer (Goal 5) |
 
-#### Scheduling versus orchestration
+#### Good to know
 
-| Word | What it means | Who does it |
-|:---|:---|:---|
-| Scheduling | Choosing a node for each new pod, once | The scheduler |
-| Orchestration | Keeping everything as you asked, all the time: placing, replacing, scaling, and rolling out | The whole control plane, mostly its controllers |
-
-#### Scheduler or load balancer?
-
-**Important:** These two are easy to mix up. They answer different questions, at different times.
-
-| | Scheduler | Service and its load balancer |
-|:---|:---|:---|
-| Question it answers | Where does each pod *run*? | Which pod gets each *request*? |
-| When it acts | Once, when a pod is created | On every customer request |
-| Where it lives | The control plane | A Kubernetes Service, plus an AWS load balancer |
-
-**Important:** If the control plane becomes unreachable, running pods keep running. Only changes wait: no new pods start, and failed pods are not replaced.
-
-On EKS, the control plane runs in an AWS-owned account, across three Availability Zones. It costs $0.10 per cluster per hour on standard support.
+- If the control plane stops answering, pods that are already running keep running. Only changes wait.
+- On EKS, AWS spreads the control plane over three data centres. It costs $0.10 per cluster per hour.
 
 #### Say it in your own words
 
-"The control plane is the cluster's brain, and on EKS AWS runs it. The API server takes every request and stores the desired state in etcd. The scheduler picks a node for each new pod, by filtering out nodes without room, then scoring the rest. The controllers keep comparing desired with actual state and fix any gap, which is orchestration. The load balancer is not part of this. It only routes requests to pods that are already running."
+"The control plane is the brain of the cluster, and AWS runs it on EKS. The scheduler decides which worker node each pod runs on. The controllers keep checking that what is running matches what I asked for, and fix any difference. The load balancer is a separate thing. It only sends traffic to pods that are already running."
 
 Full lesson: [Lesson 21](21-what-is-eks.md).
 
 ---
 
-### 3. Deployments and ReplicaSets enforce desired state
+### Goal 3: Deployment and ReplicaSet keep the right number running
 
-*Desired state* is what you asked for, such as "five pods of the 2048 game". You write a Deployment. The Deployment creates a ReplicaSet. The ReplicaSet creates the pods and keeps their number right.
+**Short answer:** You write a **Deployment**, a file that says "run this image, and keep three copies". The Deployment creates a **ReplicaSet**. The ReplicaSet's only job is to keep exactly three pods running. If one dies, it starts a new one.
 
-| Object | Its job | Created by |
+Think of a boss and a supervisor. The boss (the Deployment) says "we need three workers on this job". The supervisor (the ReplicaSet) counts the workers all day, and calls in a new one when someone leaves.
+
+![A Deployment holds a ReplicaSet. The ReplicaSet holds three pods labelled app: A. A Service finds the pods by the same label](../images/section3-deployment-replicaset-labels.png)
+
+#### Who creates whom
+
+| You write | It creates | Which creates |
 |:---|:---|:---|
-| Deployment | Holds the desired state, and rolls out new versions | You, with a YAML file |
-| ReplicaSet | Keeps exactly the right number of pods running | The Deployment |
-| Pod | Runs the container | The ReplicaSet |
+| Deployment | ReplicaSet | The pods |
 
-#### Let's follow what happens when a pod fails
+You only ever write the Deployment. Kubernetes makes the rest.
 
-1. Five pods are running. The ReplicaSet wants five.
-2. The EC2 instance under one pod fails, and that pod is gone.
-3. The ReplicaSet counts four matching pods, and creates one new pod from the pod template.
-4. The scheduler places it on a healthy node. Five pods are running again.
+#### Step by step: a pod dies
 
-How the pieces find each other:
+1. Three pods are running. The ReplicaSet wants three.
+2. One worker node breaks, and one pod is lost.
+3. The ReplicaSet counts two pods. It wants three.
+4. It creates a new pod. The scheduler puts it on a healthy worker node.
+5. Three pods are running again. Nobody had to do anything.
 
-- The ReplicaSet counts pods by *label*, such as `app.kubernetes.io/name: app-2048`, not by name.
-- In the Deployment, `spec.selector.matchLabels` must match `spec.template.metadata.labels`.
-- A pod you create by hand with a matching label gets adopted. If that makes too many pods, the ReplicaSet deletes one.
-- Deleting a ReplicaSet deletes its pods. The Deployment then creates a new ReplicaSet.
-- Put an app's objects in one *namespace*, such as `game-2048`. `kubectl delete namespace game-2048` then removes all of them.
+#### How the ReplicaSet knows which pods are "its" pods
 
-#### Rolling updates
+It uses **labels**. A label is a name tag on a pod, such as `app: A` in the picture. The ReplicaSet counts every pod with its tag.
 
-A *rolling update* replaces old pods with new ones a few at a time, so the app never fully stops. It is the main reason you write a Deployment, not a ReplicaSet.
+**Important:** In the Deployment file, the label in the `selector` must match the label in the pod `template`. Otherwise the ReplicaSet cannot find its own pods.
 
-##### Let's follow what happens when you change the image version
+#### Updating to a new version (rolling update)
 
-1. You change the image tag in the Deployment file from `my-web-api:1.0` to `my-web-api:1.1`, and run `kubectl apply`.
-2. The Deployment creates a **new** ReplicaSet for version 1.1. The old ReplicaSet still runs the 1.0 pods.
-3. The Deployment grows the new ReplicaSet by a few pods, and waits until they are ready.
-4. It then shrinks the old ReplicaSet by a few pods. Steps 3 and 4 repeat until every pod runs 1.1.
-5. The old ReplicaSet stays, with zero pods. That is what lets you undo the update.
+When you change the image to a new version, the Deployment does not stop everything at once. It swaps the pods a few at a time. This is called a **rolling update**, and your app stays up the whole time.
 
-| Setting (default) | What it means |
-|:---|:---|
-| `maxUnavailable: 25%` | At least 75% of the desired pods keep running during the update |
-| `maxSurge: 25%` | At most 125% of the desired pods run at once |
+![Four steps of a rolling update. Old pods are replaced by new ones one at a time, and the Service keeps sending traffic to the pods that are running](../images/section3-rolling-update.png)
 
-```powershell
-# Watch the rollout until it finishes
-kubectl rollout status deployment/my-web-api
+1. **Step 1:** All pods run the old version.
+2. **Step 2:** One new pod starts, and one old pod stops.
+3. **Step 3:** Another new pod replaces another old pod.
+4. **Step 4:** All pods run the new version.
 
-# The new version is bad: switch back to the old ReplicaSet
-kubectl rollout undo deployment/my-web-api
-```
+By default, at least three quarters of your pods keep running during an update. If the new version is bad, `kubectl rollout undo deployment/my-web-api` goes back to the old one.
+
+#### Good to know
+
+- Deleting a pod does not stop your app. The ReplicaSet just starts a new one. To stop the app, delete the Deployment.
+- Put all the parts of one app in one **namespace**, a named folder inside the cluster. Deleting the namespace deletes everything in it.
 
 #### Say it in your own words
 
-"I write a Deployment with the image and the number of replicas. The Deployment creates a ReplicaSet, which keeps exactly that many pods with the matching label. If a pod dies, the ReplicaSet creates a new one. When I change the image, the Deployment creates a new ReplicaSet and moves pods over a few at a time, which is a rolling update."
+"I write a Deployment that says which image to run and how many copies. The Deployment creates a ReplicaSet, and the ReplicaSet keeps that many pods running. It finds its pods by their label. If a pod dies, it starts a new one. When I change the version, the Deployment swaps the pods a few at a time, so the app never goes down."
 
 Full lessons: [Lesson 25](25-pods-services-and-nodes.md#3-deployments), [Lesson 27](27-understanding-kubernetes-deployments.md).
-Official docs: [Kubernetes Deployments: rolling update](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment).
 
 ---
 
-### 4. Scaling when traffic increases
+### Goal 4: Scaling when traffic goes up
 
-Scaling out means running more identical pods, so the work is shared. You add pods, not more containers inside one pod.
+**Short answer:** To handle more traffic, you run **more pods**. You raise the number of copies (called `replicas`) in the Deployment. When the worker nodes are full, EKS adds more worker nodes.
 
-#### Let's follow what happens when you scale from three pods to six
+Think of a shop at sale time. You open more tills (more pods). When the shop floor is full, you open another floor (more worker nodes).
 
-1. Traffic rises. You change `replicas` in the Deployment from 3 to 6, and apply it.
-2. The ReplicaSet sees three pods too few, and creates three new pod records.
-3. The scheduler places new pods on worker nodes that still have room.
-4. When every node is full, the remaining pods wait in the `Pending` state.
-5. EKS Auto Mode, or a node autoscaler you installed, launches a new EC2 instance.
-6. The new instance joins as a worker node, and the waiting pods start on it.
+![Before: one pod on one node. After: four pods spread across three nodes, all behind the same Service](../images/section3-scaling.png)
 
-| What scales | How | Who does it |
-|:---|:---|:---|
-| Pods | Change `replicas`, or let *horizontal pod autoscaling* change it from CPU use | You, or Kubernetes |
-| Worker nodes | Add EC2 instances when pods are `Pending`, remove empty ones | Auto Mode, or a node autoscaler such as Karpenter |
+#### Step by step: traffic goes up
 
-How many pods fit on one node depends on its EC2 instance type: CPU, memory, and IP addresses. With default Amazon VPC CNI settings, a `t3.medium` holds at most 17 pods.
+1. You change `replicas` from 1 to 4.
+2. The ReplicaSet sees one pod but wants four. It creates three more.
+3. The scheduler places the new pods on worker nodes that have room.
+4. If no worker node has room, the new pods **wait**. Kubernetes calls this state `Pending`.
+5. EKS Auto Mode sees the waiting pods, and adds a new EC2 instance as a worker node.
+6. The waiting pods start on the new worker node. The Service sends traffic to them straight away.
 
-#### Manual and automatic scaling
+#### Two ways to scale
 
 | Way | How it works | Use it when |
 |:---|:---|:---|
-| Manual | You change `replicas` in the Deployment | Traffic is predictable, such as a planned sale |
-| Automatic | The Horizontal Pod Autoscaler (HPA) changes `replicas` for you, based on CPU or memory use | Traffic rises and falls without warning |
+| By hand | You change `replicas` yourself | You know traffic will rise, such as before a sale |
+| Automatic | The **Horizontal Pod Autoscaler (HPA)** watches how busy the pods are, and changes `replicas` for you | Traffic goes up and down without warning |
 
-The HPA checks the pods' average CPU use, about every 15 seconds. Above the target, it adds pods. Below it, it removes pods, but never past the minimum and maximum you set.
+The HPA needs two things before it works:
 
-The HPA works only when two things are in place:
-
-1. **The Kubernetes Metrics Server is installed.** It collects each pod's CPU and memory use. EKS does not install it by default. You add it as an EKS add-on. Without it, the HPA sees no figures and never scales.
-2. **The pod template sets `resources.requests`.** The HPA measures CPU as a percentage of each pod's request. With no request, there is no percentage.
-
-**Important:** The HPA adds pods, not worker nodes. When the nodes are full, the new pods wait as `Pending` until EKS Auto Mode, or a node autoscaler such as Karpenter, adds EC2 instances.
+1. **The Metrics Server.** This is a small add-on that measures how busy each pod is. EKS does not install it for you. You add it as an EKS add-on.
+2. **A CPU amount in the pod's settings** (`resources.requests`). The HPA measures "how busy" as a share of that amount.
 
 ```powershell
-# Manual: set the Deployment to 6 pods
-kubectl scale deployment/my-web-api --replicas=6
+# By hand: run 4 copies
+kubectl scale deployment/my-web-api --replicas=4
 
-# Automatic: keep average CPU near 50% of each pod's request, with 3 to 10 pods
-#   --cpu-percent   the target average CPU use, as a percentage of the request
-#   --min / --max   the fewest and most pods allowed
+# Automatic: keep CPU use around 50%, with between 3 and 10 copies
 kubectl autoscale deployment/my-web-api --cpu-percent=50 --min=3 --max=10
-
-# See the HPA's current CPU reading and pod count
-kubectl get hpa
 ```
 
-**Important:** `kubectl scale` changes only the live Deployment, not your file. If you later run `kubectl apply` with a file that still says `replicas: 3`, the Deployment drops back to 3. Change the file. When an HPA manages a Deployment, remove `replicas` from the file, so the two do not fight.
+#### Good to know
+
+- **Important:** The HPA adds **pods**, not worker nodes. Adding worker nodes is the job of EKS Auto Mode, or a node autoscaler such as Karpenter.
+- `kubectl scale` changes only the running cluster, not your file. If you later apply your file with `replicas: 3`, it goes back to 3. So change the file too.
+- How many pods fit on one worker node depends on the EC2 instance size.
 
 #### Say it in your own words
 
-"Scaling means more pods, not more containers in one pod. I raise `replicas` by hand, or the Horizontal Pod Autoscaler raises it from CPU use, which needs the Metrics Server and CPU requests. The scheduler places the new pods. When the nodes are full, pods wait as Pending, and Auto Mode adds EC2 instances."
+"To scale, I run more pods, not more containers in one pod. I raise `replicas` myself, or the Horizontal Pod Autoscaler does it based on CPU. That needs the Metrics Server and a CPU amount in the pod settings. When the worker nodes are full, the new pods wait, and Auto Mode adds EC2 instances."
 
 Full lessons: [Lesson 26](26-understanding-kubernetes-pods.md#3-scaling-out-with-more-pods), [Lesson 21](21-what-is-eks.md#4-the-data-plane-step-by-step).
-Official docs: [Horizontal Pod Autoscaler on EKS](https://docs.aws.amazon.com/eks/latest/userguide/horizontal-pod-autoscaler.html), [Metrics Server on EKS](https://docs.aws.amazon.com/eks/latest/userguide/metrics-server.html), [Kubernetes HPA](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/).
+Official docs: [Horizontal Pod Autoscaler on EKS](https://docs.aws.amazon.com/eks/latest/userguide/horizontal-pod-autoscaler.html), [Metrics Server on EKS](https://docs.aws.amazon.com/eks/latest/userguide/metrics-server.html).
 
 ---
 
-### 5. A LoadBalancer Service exposes pods
+### Goal 5: How customers reach your app
 
-Pod IP addresses change whenever Kubernetes replaces a pod. A *Service* gives a group of pods one stable address, and finds them by label. A Service of type `LoadBalancer` asks AWS for a real load balancer in front of the pods.
+**Short answer:** Pods come and go, and each new pod gets a new IP address. So customers need **one address that never changes**. A **Service** gives your pods that address. A Service of type `LoadBalancer` makes AWS create a real load balancer that customers on the internet can reach.
 
-| Service type | Who can reach it | Use it when |
+Think of a restaurant waiter. Customers never walk into the kitchen to find a cook. They give the order to the waiter, and the waiter passes it to whichever cook is free.
+
+![Two Services. Service A sends traffic to one pod. Service B sends traffic to three pods on two nodes](../images/section3-services.png)
+
+#### Step by step: a customer opens your website
+
+1. You create a Service of type `LoadBalancer`. It says: "send traffic to every pod labelled `app: my-web-api`".
+2. AWS creates a **Network Load Balancer** and gives it a web address, such as `k8s-myweb-abc123.elb.us-west-2.amazonaws.com`.
+3. A customer types that address. The request reaches the load balancer on port 80.
+4. The load balancer passes the request to one of your healthy pods, on the port your app listens on (for example 8080).
+5. If a pod is replaced, the new pod has the same label. So the Service finds it, and sends it traffic too.
+
+#### The three kinds of Service
+
+| Kind | Who can reach it | Use it when |
 |:---|:---|:---|
-| `ClusterIP` (the default) | Only pods inside the cluster | One app calls another inside the cluster |
-| `NodePort` | Anyone who can reach a node, on a fixed port | You test quickly, or bring your own load balancer |
-| `LoadBalancer` | Clients outside the cluster | Customers must reach the app |
+| `ClusterIP` (the default) | Only other pods inside the cluster | One app calls another inside the cluster |
+| `NodePort` | Anyone who can reach a worker node, on a fixed port | Quick tests |
+| `LoadBalancer` | Customers outside the cluster | A public website or API |
 
-The key lines of a `LoadBalancer` Service on EKS Auto Mode:
+#### Good to know
 
-```yaml
-metadata:
-  annotations:
-    service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing   # make the NLB public
-spec:
-  type: LoadBalancer        # ask AWS for a Network Load Balancer (NLB)
-  selector:
-    app: echoserver         # send traffic to every pod with this label
-  ports:
-    - port: 80              # clients connect to the NLB on port 80
-      targetPort: 8080      # the NLB forwards to port 8080 in the container
-```
-
-#### Let's follow a customer's request
-
-1. The customer's browser looks up the NLB's DNS name, which `kubectl get service` shows.
-2. The browser sends the request to the NLB on port 80.
-3. The NLB picks a healthy pod with the matching label, and forwards to port 8080.
-4. The container answers. If a pod is replaced, the NLB's targets update, and traffic goes to healthy pods.
-
-#### What address customers get
-
-- On EKS, a `LoadBalancer` Service gets a **DNS name**, such as `k8s-default-myweb-abc123.elb.us-west-2.amazonaws.com`. It is not one fixed IP address.
-- `kubectl get service` shows that name in the column labelled `EXTERNAL-IP`.
-- Customers outside the VPC can reach it only if the NLB is **internet-facing**. Set the annotation `service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing`. Without it, the NLB can be internal.
-
-**Important:** Each `LoadBalancer` Service creates its own billable load balancer. Without Auto Mode, EKS creates a Classic Load Balancer by default, unless you install the AWS Load Balancer Controller.
+- On EKS you get a **web address (a DNS name)**, not one fixed IP address. `kubectl get service` shows it.
+- To make the load balancer public, add this line to the Service: `service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing`. Without it, the load balancer may only work inside your VPC.
+- **Warning:** Every `LoadBalancer` Service creates its own load balancer, and AWS charges for each one by the hour. Delete the Service when you are done.
 
 #### Say it in your own words
 
-"Pod IP addresses change, so clients use a Service. The Service finds pods by label. A Service of type LoadBalancer makes AWS create a Network Load Balancer with a DNS name, set to internet-facing for public access. It forwards each request from port 80 to a healthy pod's container port, and picks up replacement pods automatically."
+"Pod IP addresses change, so customers use a Service instead. The Service finds the pods by their label. A LoadBalancer Service makes AWS create a load balancer with a web address. The load balancer sends each request to a healthy pod, and picks up new pods by itself."
 
 Full lesson: [Lesson 25](25-pods-services-and-nodes.md#4-services).
 Official docs: [Network Load Balancers in EKS Auto Mode](https://docs.aws.amazon.com/eks/latest/userguide/auto-configure-nlb.html).
 
 ---
 
-### 6. Follow the whole journey: from image to load-balanced app
+### The whole journey in one story
 
-This part joins the five goals into one story. It starts with a container image of `MyWebApi`, a .NET web API, and ends with customers reaching six copies of it.
+Here is everything together, from your image to customers using a scalable app.
 
-**Important:** Keep two questions apart. *Where does each pod run?* The scheduler decides. *Which pod gets each request?* The Service and its load balancer decide.
+1. You build `MyWebApi` into an image, and store it in **Amazon ECR**.
+2. You write a **Deployment**: "run this image, three copies".
+3. You send it to the cluster with `kubectl apply`.
+4. The Deployment creates a **ReplicaSet**, which creates three **pods**.
+5. The **scheduler** picks a **worker node** for each pod.
+6. Each worker node downloads the image and starts the container inside its pod.
+7. You create a **LoadBalancer Service**. AWS creates a load balancer with a web address.
+8. Customers use that address. The load balancer sends each request to one of the pods.
+9. Traffic goes up. You raise `replicas`, or the **HPA** does it for you.
+10. When the worker nodes are full, **EKS Auto Mode** adds EC2 instances.
+11. A pod dies. The **ReplicaSet** starts a new one, and the Service sends traffic to it.
 
-#### Let's follow the image all the way
-
-**Store the image**
-
-1. You build `MyWebApi` into a Docker image on your laptop.
-2. You push the image to Amazon Elastic Container Registry (Amazon ECR). ECR only stores it. Nothing runs yet.
-
-**Tell the cluster what you want**
-
-3. You write a Deployment file. It names the image in ECR and says `replicas: 3`.
-4. You run `kubectl apply -f deployment.yaml`. kubectl sends the file to the cluster's API server.
-5. The API server saves "three `MyWebApi` pods" in etcd. This is the desired state.
-
-**Wrap the container in a pod**
-
-6. The Deployment creates a ReplicaSet, whose only job is to keep three pods.
-7. The ReplicaSet sees none and creates three pod records from the Deployment's pod template. Each says "one container, from this image, on port 8080".
-
-The container is not converted into a pod. The pod is a wrapper that Kubernetes creates around the container. At this point the pods are only records, with no worker node yet.
-
-**Give each pod a worker node**
-
-8. The scheduler checks each worker node's free CPU, memory, and IP addresses, and picks a node for each pod.
-9. The kubelet on each chosen node sees the new pod assigned to it.
-10. The node pulls the image from Amazon ECR, using the node's IAM role for permission.
-11. containerd starts the container inside the pod. The pod gets a private IP address from the VPC.
-
-**Let customers in**
-
-12. You apply a Service of type `LoadBalancer` that selects pods labelled `app: my-web-api`.
-13. AWS creates a Network Load Balancer (NLB) with a DNS name.
-14. A customer's request reaches the NLB on port 80. The NLB forwards it to one healthy pod on port 8080.
-
-**Scale when traffic grows**
-
-15. You change `replicas` to 6. The ReplicaSet creates three more pods, and the scheduler places them.
-16. If every node is full, the extra pods wait as `Pending`. EKS Auto Mode adds an EC2 instance, and they start there.
-17. The new pods carry the same label, so the Service sends traffic to them at once.
-
-**Heal when something fails**
-
-18. A node dies and takes one pod with it. The ReplicaSet counts five, wants six, and creates a new pod.
-19. The scheduler places the new pod on a healthy node, and the Service starts sending it traffic.
-
-#### Who does what
-
-| Who | Their job in the journey |
+| Who | Their job in the story |
 |:---|:---|
 | Amazon ECR | Stores the image |
 | You, with kubectl | Send the Deployment and the Service to the cluster |
 | Deployment and ReplicaSet | Keep the right number of pods |
 | Scheduler | Chooses a worker node for each pod |
-| kubelet and containerd | Pull the image and start the container on the node |
-| Service and its load balancer | Send each customer request to a healthy pod |
-| EKS Auto Mode | Adds EC2 instances when pods have nowhere to run |
-
-#### The answer in five sentences
-
-You push the image to Amazon ECR, then apply a Deployment that names the image and the replica count. The Deployment creates a ReplicaSet, which creates the pods, each wrapping one container. The scheduler places each pod on a worker node, and that node pulls the image and starts the container. A `LoadBalancer` Service gives the pods one public address and spreads requests across them. To scale, raise the replica count, and Auto Mode adds nodes when they are full.
+| Worker node | Downloads the image and runs the pods |
+| Service and load balancer | Send each customer request to a pod |
+| EKS Auto Mode | Adds EC2 instances when the worker nodes are full |
 
 ---
 
 ### Tools
 
-| Tool | What it talks to | Use it when |
+| Tool | What it does | Use it when |
 |:---|:---|:---|
-| `kubectl` | The cluster's Kubernetes API server | You deploy and check apps inside a cluster |
-| `eksctl` | AWS services, such as AWS CloudFormation and Amazon EKS | You create, change, or delete the cluster itself |
+| `kubectl` | Talks to the cluster | You deploy and check your apps |
+| `eksctl` | Talks to AWS | You create or delete the whole cluster |
 
-kubectl must be within one minor version of the cluster, such as 1.35 to 1.37 for a 1.36 kubectl. Full lesson: [Lesson 24](24-install-kubectl-and-eksctl.md).
+Full lesson: [Lesson 24](24-install-kubectl-and-eksctl.md).
 
 ---
 
@@ -380,16 +314,13 @@ kubectl must be within one minor version of the cluster, such as 1.35 to 1.37 fo
 
 | Wrong idea | What really happens |
 |:---|:---|
-| "Amazon ECR holds the Deployment." | ECR only stores images. The Deployment is a YAML file you send to the cluster with kubectl. |
-| "The load balancer spreads pods across worker nodes." | The scheduler places pods on nodes. The load balancer spreads *requests* across pods that already run. |
-| "Kubernetes turns the container into a pod." | It creates the pod first, a shell with one IP address, then starts the container inside it. |
-| "The Horizontal Pod Autoscaler adds worker nodes." | It adds pods. Auto Mode or a node autoscaler adds the EC2 instances. |
-| "Each container in a pod gets its own IP address." | The pod has one IP address. Its containers share it and use different ports. |
-| "To scale, add more containers to the pod." | Run more pods. A pod is one unit on one node. |
-| "Deleting a pod stops my app." | The ReplicaSet starts a replacement. Delete the Deployment instead. |
+| "Amazon ECR holds the Deployment." | ECR only stores images. You send the Deployment file to the cluster with kubectl. |
+| "The load balancer decides which node a pod runs on." | The scheduler does that. The load balancer only sends requests to pods that are already running. |
+| "Kubernetes turns the container into a pod." | It creates the pod first, then starts the container inside it. |
+| "To scale, add more containers to the pod." | Run more pods. |
+| "The HPA adds worker nodes." | It adds pods. EKS Auto Mode or a node autoscaler adds worker nodes. |
+| "Deleting a pod stops my app." | The ReplicaSet starts a new one. Delete the Deployment instead. |
 | "A Kubernetes Service is like an ECS service." | An ECS service keeps tasks running, like a Deployment. A Kubernetes Service only gives pods an address. |
-| "If the control plane goes down, my app goes down." | Running pods keep running. Only changes wait. |
-| "EKS makes my app highly available." | EKS protects the control plane. You must spread worker nodes across Availability Zones. |
 
 ---
 

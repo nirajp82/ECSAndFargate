@@ -255,7 +255,7 @@ Every container in the picture listens on port 80, yet nothing clashes. Each pod
 
 Sending traffic across all these pods is the job of a Service ([Lesson 25](25-pods-services-and-nodes.md#4-services)).
 
-Manual and automatic scaling, and what the Horizontal Pod Autoscaler needs, are in the [Section 3 summary](README.md#manual-and-automatic-scaling).
+Manual and automatic scaling, and what the Horizontal Pod Autoscaler needs, are in the [Section 3 summary](README.md#two-ways-to-scale).
 
 ---
 

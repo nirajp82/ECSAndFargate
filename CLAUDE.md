@@ -30,10 +30,13 @@ I will paste a lesson's video transcript and/or written text, sometimes with scr
 7. **Update links:** the course `README.md` lesson table (link it, mark it Done), and the
    "Next" link in the previous lesson's header and footer.
    Also update the section summary, `NN-section-name/README.md`. It is organised by the
-   section's goals: one `###` part per goal, each a short explanation, a small table or
-   "Let's follow" trace, and links to the lessons that teach it. It ends with Common mix-ups
-   and a "Lessons in this section" table that says which goals each lesson covers. I give the
-   goals; if a section has none yet, ask me for them.
+   section's goals, one `###` part per goal, and reads like a patient tutor talking: a
+   **Short answer** in two or three plain sentences, one everyday comparison, an official
+   diagram from the web (kubernetes.io or AWS docs, with the source named), short numbered
+   steps, a "Good to know" list, a "Say it in your own words" answer, and links to the lessons.
+   Leave internals out of the summary (lessons keep them). It ends with the whole journey in
+   one story, Common mix-ups, and a "Lessons in this section" table. I give the goals; if a
+   section has none yet, ask me for them.
 8. **Commit** when a lesson is finished, with a short message naming the lesson, and push if the repo has a remote. Do not ask first.
 9. **Reply briefly** (section 7).
 
