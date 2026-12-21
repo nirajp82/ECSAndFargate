@@ -44,6 +44,27 @@ Rules to remember:
 - Separate pods can all use the same port, such as 80, because each pod has its own IP address.
 - A pod always runs whole on one worker node. Most pods hold one container.
 
+#### How a container gets wrapped in a pod
+
+The container is not converted into a pod. The pod is created first, as an empty shell with its own network. The container is then started inside that shell.
+
+Think of a hotel. The pod is the room, with one room number (the IP address). The containers are the guests. The room exists before the guests check in, and every guest in it shares the room number.
+
+##### Let's follow what happens on the worker node
+
+1. A pod record names the image `my-web-api:1.0` and port 8080. The scheduler has assigned it to node 1.
+2. The kubelet on node 1 sees the new pod, and asks containerd to create the pod's shell (its *sandbox*).
+3. containerd creates the sandbox: a private network space for the pod, held open by a tiny "pause" container.
+4. The Amazon VPC CNI plugin gives that network space one private IP address from the VPC, such as `10.0.1.15`.
+5. containerd pulls `my-web-api:1.0` from Amazon ECR, then starts the container *inside* the sandbox.
+6. The container now uses the pod's IP address. A second container in the same pod would join the same space, on another port.
+
+So "wrapping" means this: every container in a pod lives inside the pod's one network space and shares its address.
+
+#### Say it in your own words
+
+"An image is stored in a registry such as Amazon ECR. When Kubernetes runs it, it first creates a pod, a shell with one IP address. Then it starts the container inside that shell. The pod runs on a worker node, which on EKS is an EC2 instance, and many worker nodes plus the control plane form the cluster."
+
 Full lessons: [Lesson 25](25-pods-services-and-nodes.md), [Lesson 26](26-understanding-kubernetes-pods.md).
 
 ---
@@ -70,9 +91,39 @@ On each worker node, the *kubelet* asks the API server which pods belong there, 
 5. The kubelet on each chosen node sees its new pod. containerd pulls the image and starts the container.
 6. The kubelet reports "running", and the API server saves that in etcd.
 
+#### How the scheduler picks a node
+
+*Scheduling* means choosing a worker node for each new pod. The scheduler does it in two rounds.
+
+1. **Filter.** It drops every node that cannot run the pod. Examples: not enough free CPU or memory for the pod's requests, already at its maximum number of pods, or a missing label the pod asks for.
+2. **Score.** It ranks the nodes that are left. For example, it prefers nodes that spread the app's pods apart, and nodes with more free room.
+3. **Bind.** It records the winner through the API server: "pod 3 runs on node 2".
+4. If no node passes the filter, the pod waits as `Pending`. EKS Auto Mode then adds an EC2 instance.
+
+#### Scheduling versus orchestration
+
+| Word | What it means | Who does it |
+|:---|:---|:---|
+| Scheduling | Choosing a node for each new pod, once | The scheduler |
+| Orchestration | Keeping everything as you asked, all the time: placing, replacing, scaling, and rolling out | The whole control plane, mostly its controllers |
+
+#### Scheduler or load balancer?
+
+**Important:** These two are easy to mix up. They answer different questions, at different times.
+
+| | Scheduler | Service and its load balancer |
+|:---|:---|:---|
+| Question it answers | Where does each pod *run*? | Which pod gets each *request*? |
+| When it acts | Once, when a pod is created | On every customer request |
+| Where it lives | The control plane | A Kubernetes Service, plus an AWS load balancer |
+
 **Important:** If the control plane becomes unreachable, running pods keep running. Only changes wait: no new pods start, and failed pods are not replaced.
 
 On EKS, the control plane runs in an AWS-owned account, across three Availability Zones. It costs $0.10 per cluster per hour on standard support.
+
+#### Say it in your own words
+
+"The control plane is the cluster's brain, and on EKS AWS runs it. The API server takes every request and stores the desired state in etcd. The scheduler picks a node for each new pod, by filtering out nodes without room, then scoring the rest. The controllers keep comparing desired with actual state and fix any gap, which is orchestration. The load balancer is not part of this. It only routes requests to pods that are already running."
 
 Full lesson: [Lesson 21](21-what-is-eks.md).
 
@@ -127,6 +178,10 @@ kubectl rollout status deployment/my-web-api
 # The new version is bad: switch back to the old ReplicaSet
 kubectl rollout undo deployment/my-web-api
 ```
+
+#### Say it in your own words
+
+"I write a Deployment with the image and the number of replicas. The Deployment creates a ReplicaSet, which keeps exactly that many pods with the matching label. If a pod dies, the ReplicaSet creates a new one. When I change the image, the Deployment creates a new ReplicaSet and moves pods over a few at a time, which is a rolling update."
 
 Full lessons: [Lesson 25](25-pods-services-and-nodes.md#3-deployments), [Lesson 27](27-understanding-kubernetes-deployments.md).
 Official docs: [Kubernetes Deployments: rolling update](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment).
@@ -184,6 +239,10 @@ kubectl get hpa
 
 **Important:** `kubectl scale` changes only the live Deployment, not your file. If you later run `kubectl apply` with a file that still says `replicas: 3`, the Deployment drops back to 3. Change the file. When an HPA manages a Deployment, remove `replicas` from the file, so the two do not fight.
 
+#### Say it in your own words
+
+"Scaling means more pods, not more containers in one pod. I raise `replicas` by hand, or the Horizontal Pod Autoscaler raises it from CPU use, which needs the Metrics Server and CPU requests. The scheduler places the new pods. When the nodes are full, pods wait as Pending, and Auto Mode adds EC2 instances."
+
 Full lessons: [Lesson 26](26-understanding-kubernetes-pods.md#3-scaling-out-with-more-pods), [Lesson 21](21-what-is-eks.md#4-the-data-plane-step-by-step).
 Official docs: [Horizontal Pod Autoscaler on EKS](https://docs.aws.amazon.com/eks/latest/userguide/horizontal-pod-autoscaler.html), [Metrics Server on EKS](https://docs.aws.amazon.com/eks/latest/userguide/metrics-server.html), [Kubernetes HPA](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/).
 
@@ -228,6 +287,10 @@ spec:
 - Customers outside the VPC can reach it only if the NLB is **internet-facing**. Set the annotation `service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing`. Without it, the NLB can be internal.
 
 **Important:** Each `LoadBalancer` Service creates its own billable load balancer. Without Auto Mode, EKS creates a Classic Load Balancer by default, unless you install the AWS Load Balancer Controller.
+
+#### Say it in your own words
+
+"Pod IP addresses change, so clients use a Service. The Service finds pods by label. A Service of type LoadBalancer makes AWS create a Network Load Balancer with a DNS name, set to internet-facing for public access. It forwards each request from port 80 to a healthy pod's container port, and picks up replacement pods automatically."
 
 Full lesson: [Lesson 25](25-pods-services-and-nodes.md#4-services).
 Official docs: [Network Load Balancers in EKS Auto Mode](https://docs.aws.amazon.com/eks/latest/userguide/auto-configure-nlb.html).
@@ -319,6 +382,7 @@ kubectl must be within one minor version of the cluster, such as 1.35 to 1.37 fo
 |:---|:---|
 | "Amazon ECR holds the Deployment." | ECR only stores images. The Deployment is a YAML file you send to the cluster with kubectl. |
 | "The load balancer spreads pods across worker nodes." | The scheduler places pods on nodes. The load balancer spreads *requests* across pods that already run. |
+| "Kubernetes turns the container into a pod." | It creates the pod first, a shell with one IP address, then starts the container inside it. |
 | "The Horizontal Pod Autoscaler adds worker nodes." | It adds pods. Auto Mode or a node autoscaler adds the EC2 instances. |
 | "Each container in a pod gets its own IP address." | The pod has one IP address. Its containers share it and use different ports. |
 | "To scale, add more containers to the pod." | Run more pods. A pod is one unit on one node. |
