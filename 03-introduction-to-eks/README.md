@@ -73,11 +73,11 @@ Imagine you want to run three copies of `MyWebApi` so it can handle customer req
 kubectl apply -f deployment.yaml
 ```
 
-This sends your Deployment to the Control Plane through the API Server.
+This sends your Deployment to the Control Plane through the API Server. The API Server is the only front door: you, the Controller Manager, the Scheduler and every Kubelet all go through it. Before it accepts your file, it checks who you are, whether you are allowed to make this change, and whether the file is valid.
 
 **Step 4: Kubernetes remembers your request.** The API Server saves your Deployment in etcd. Think of etcd as a notebook that says, "I want three copies of `MyWebApi` running." Kubernetes calls this your **desired state**: what you want the cluster to look like.
 
-**Step 5: Kubernetes creates the pod records.** The Deployment creates a ReplicaSet. The ReplicaSet creates three pod records, one for each copy. A pod record is a description of one pod: which image to run and which port it uses. The API Server saves each pod record in etcd, next to your Deployment. No EC2 instance has been chosen yet. Kubernetes knows the pods must exist, but your application is not running yet.
+**Step 5: Kubernetes creates the pod records.** The Deployment creates a ReplicaSet. The ReplicaSet creates three pod records, one for each copy. A pod record is a description of one pod: which image to run and which port it uses. The API Server saves each pod record in etcd, next to your Deployment. No EC2 instance has been chosen yet, so `kubectl get pods` shows each pod as `Pending`. Kubernetes knows the pods must exist, but your application is not running yet.
 
 **Step 6: The Scheduler chooses where each pod runs.** The Scheduler asks the API Server to tell it about every pod record that has no worker node written on it, and learns about three. The Scheduler never reads etcd itself; only the API Server does. For each one, it checks the worker nodes (EC2 instances) and picks one with enough free CPU and memory. It sends that node's name to the API Server, which writes it on the pod record in etcd. Two pods can be placed on the same node.
 
@@ -87,7 +87,7 @@ This sends your Deployment to the Control Plane through the API Server.
 | Pod 2 | B |
 | Pod 3 | B |
 
-**Step 7: The Kubelet starts your application.** The Kubelet on each EC2 instance asks the API Server to tell it about pod records that name its instance. The Kubelet on B finds two, and the Kubelet on A finds one. Each Kubelet tells the container runtime to download the image from Amazon ECR and start the container. The container runtime is the program on the EC2 instance that actually runs containers; on EKS it is containerd. Your `MyWebApi` application is now running inside each pod.
+**Step 7: The Kubelet starts your application.** The Kubelet on each EC2 instance asks the API Server to tell it about pod records that name its instance. The Kubelet on B finds two, and the Kubelet on A finds one. Each Kubelet tells the container runtime to download the image from Amazon ECR and start the container. The container runtime is the program on the EC2 instance that actually runs containers; on EKS it is containerd. Your `MyWebApi` application is now running inside each pod. Each Kubelet then reports the pod's status, `Running`, back to the API Server, which saves it in etcd. That saved status is what `kubectl get pods` shows you.
 
 ### Part 2: Letting customers in
 
@@ -115,7 +115,7 @@ This sends your Deployment to the Control Plane through the API Server.
 
 ### How the pieces work together
 
-The ReplicaSet, Scheduler and Kubelet never call each other. Each one reads and updates the same pod records in etcd, always through the API Server, and each one has exactly one job.
+The ReplicaSet, Scheduler and Kubelet never call each other. Each one reads and updates the same pod records in etcd, always through the API Server, and each one has exactly one job. Each one also repeats the same three things for as long as the cluster runs: it watches the records, compares them with what should be true, and acts on any difference. That endless loop is why Kubernetes fixes problems without you.
 
 | Component | Its one job | What it does not do |
 |:---|:---|:---|
@@ -126,6 +126,8 @@ The ReplicaSet, Scheduler and Kubelet never call each other. Each one reads and 
 #### The same flow in one picture
 
 ![What happens after kubectl apply: kubectl sends the request to the API Server, which saves it in etcd. The Controller Manager creates the pods, the Scheduler binds each pod to a worker node, and the Kubelet on that node asks the container runtime to pull the image and start the container. The CNI plugin gives the pod its IP address, and the Kubelet reports the pod's status back to the API Server.](../images/section3-kubectl-apply-flow.png)
+
+*Source: [Kubernetes Architecture: What Actually Happens Between kubectl apply and a Running Pod](https://dev.to/bianca/kubernetes-architecture-what-actually-happens-between-kubectl-apply-and-a-running-pod-39nm) (dev.to).*
 
 The numbers in the picture match the steps above.
 
@@ -142,6 +144,17 @@ The numbers in the picture match the steps above.
 **Important:** Arrows 4 and 5 are drawn as if the Controller Manager talks to the Scheduler, and the Scheduler talks to the Kubelet. In fact, each of them only talks to the API Server, as the table above says. The arrows show the order things happen in, not who calls whom.
 
 The kube-proxy box at the bottom belongs to Part 2. It is the program on each worker node that passes Service traffic inside the cluster to a healthy pod.
+
+#### When a step fails, where to look
+
+Because each step has one owner, the status of a stuck pod tells you which step failed.
+
+| What you see | Which step failed | Who to look at |
+|:---|:---|:---|
+| The pod stays `Pending`. | Step 6: no worker node was chosen. | The Scheduler found no EC2 instance with enough free CPU and memory. Check whether EKS Auto Mode is adding one, or whether the pod asks for too much. |
+| The pod shows `ImagePullBackOff` or `ErrImagePull`. | Step 7: the image could not be downloaded. | The container runtime could not pull from Amazon ECR. Check the image address and tag in the Deployment, and that the worker node is allowed to read the repository. |
+| The pod shows `CrashLoopBackOff`. | Step 7: the container starts and then stops. | Your application itself is failing. Run `kubectl logs <pod-name>` to read its output. |
+| The pod is `Running`, but customers get no answer. | Steps 8 to 11: traffic does not reach the pod. | Check that the Service's `selector` matches the pod's label, that `targetPort` matches the port your application listens on, and that the pod is ready. |
 
 ---
 
