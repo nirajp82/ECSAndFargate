@@ -222,6 +222,57 @@ Each copy has its own IP address, but those addresses change whenever a copy is 
 3. A customer opens that address.
 4. The load balancer sends the request to one of the three running copies.
 
+#### How to create the Service
+
+You create a Service with a **Kubernetes file**, the same kind of file as the Deployment, and send it with **kubectl**. You do not use CloudFormation for it.
+
+| What you create | Tool |
+|:---|:---|
+| The VPC and the EKS cluster itself (AWS resources) | CloudFormation, eksctl, or the AWS console |
+| The Deployment and the Service (things inside the cluster) | A Kubernetes YAML file, sent with `kubectl apply` |
+| The AWS load balancer | Nobody, by hand. AWS creates it when the Service is created. |
+
+**Step 1: Write the Service file**, next to your Deployment file.
+
+```yaml
+# File: C:\eks-demo\service.yaml
+apiVersion: v1
+kind: Service                      # this file creates a Service
+metadata:
+  name: my-web-api                 # the Service's name
+  annotations:
+    # make the load balancer public (reachable from the internet)
+    service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+spec:
+  type: LoadBalancer               # ask AWS for a load balancer
+  selector:
+    app: my-web-api                # send traffic to copies with this label
+  ports:
+    - port: 80                     # customers connect on port 80
+      targetPort: 8080             # your container listens on port 8080
+```
+
+**Important:** The `selector` label must match the label on your copies, set in the Deployment's `template`. That match is the only link between the Service and your copies.
+
+**Step 2: Send both files to the cluster.**
+
+```powershell
+kubectl apply -f C:\eks-demo\deployment.yaml   # starts the copies
+kubectl apply -f C:\eks-demo\service.yaml      # creates the Service; AWS creates the load balancer
+```
+
+**Step 3: Get the web address.**
+
+```powershell
+kubectl get service my-web-api
+```
+
+After a minute or two, the `EXTERNAL-IP` column shows a web address, such as `k8s-default-mywebapi-abc123.elb.us-west-2.amazonaws.com`. Customers use that address.
+
+You can also put the Deployment and the Service in one file, separated by a line with three dashes (`---`). Then one `kubectl apply -f app.yaml` creates both.
+
+**Clean up:** `kubectl delete -f C:\eks-demo\service.yaml` deletes the Service, and AWS deletes the load balancer.
+
 **Important:** The control plane takes no part in a customer's request. The copies are already running on their EC2 instances. The load balancer just picks one of them.
 
 **Good to know:**
