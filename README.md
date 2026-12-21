@@ -22,6 +22,8 @@ These are my plain-English notes for each lesson. `CLAUDE.md` holds the rules fo
 
 #### Section 1: Introduction
 
+Summary of the whole section, by goal: [Section 1 summary](01-introduction/README.md)
+
 | # | Lesson | Notes | Status |
 |:---:|:---|:---|:---:|
 | 1 | (not written yet) | | |
@@ -32,7 +34,7 @@ These are my plain-English notes for each lesson. `CLAUDE.md` holds the rules fo
 
 #### Section 2: ECS
 
-Quick refresher for the whole section: [Section 2 refresher](02-ecs/README.md)
+Summary of the whole section, by goal: [Section 2 summary](02-ecs/README.md). Every setting and number in one place: [Section 2 full refresher](02-ecs/refresher.md).
 
 | # | Lesson | Notes | Status |
 |:---:|:---|:---|:---:|
