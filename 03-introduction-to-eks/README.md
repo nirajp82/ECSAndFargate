@@ -103,7 +103,33 @@ How the pieces find each other:
 - Deleting a ReplicaSet deletes its pods. The Deployment then creates a new ReplicaSet.
 - Put an app's objects in one *namespace*, such as `game-2048`. `kubectl delete namespace game-2048` then removes all of them.
 
+#### Rolling updates
+
+A *rolling update* replaces old pods with new ones a few at a time, so the app never fully stops. It is the main reason you write a Deployment, not a ReplicaSet.
+
+##### Let's follow what happens when you change the image version
+
+1. You change the image tag in the Deployment file from `my-web-api:1.0` to `my-web-api:1.1`, and run `kubectl apply`.
+2. The Deployment creates a **new** ReplicaSet for version 1.1. The old ReplicaSet still runs the 1.0 pods.
+3. The Deployment grows the new ReplicaSet by a few pods, and waits until they are ready.
+4. It then shrinks the old ReplicaSet by a few pods. Steps 3 and 4 repeat until every pod runs 1.1.
+5. The old ReplicaSet stays, with zero pods. That is what lets you undo the update.
+
+| Setting (default) | What it means |
+|:---|:---|
+| `maxUnavailable: 25%` | At least 75% of the desired pods keep running during the update |
+| `maxSurge: 25%` | At most 125% of the desired pods run at once |
+
+```powershell
+# Watch the rollout until it finishes
+kubectl rollout status deployment/my-web-api
+
+# The new version is bad: switch back to the old ReplicaSet
+kubectl rollout undo deployment/my-web-api
+```
+
 Full lessons: [Lesson 25](25-pods-services-and-nodes.md#3-deployments), [Lesson 27](27-understanding-kubernetes-deployments.md).
+Official docs: [Kubernetes Deployments: rolling update](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment).
 
 ---
 
@@ -127,7 +153,39 @@ Scaling out means running more identical pods, so the work is shared. You add po
 
 How many pods fit on one node depends on its EC2 instance type: CPU, memory, and IP addresses. With default Amazon VPC CNI settings, a `t3.medium` holds at most 17 pods.
 
+#### Manual and automatic scaling
+
+| Way | How it works | Use it when |
+|:---|:---|:---|
+| Manual | You change `replicas` in the Deployment | Traffic is predictable, such as a planned sale |
+| Automatic | The Horizontal Pod Autoscaler (HPA) changes `replicas` for you, based on CPU or memory use | Traffic rises and falls without warning |
+
+The HPA checks the pods' average CPU use, about every 15 seconds. Above the target, it adds pods. Below it, it removes pods, but never past the minimum and maximum you set.
+
+The HPA works only when two things are in place:
+
+1. **The Kubernetes Metrics Server is installed.** It collects each pod's CPU and memory use. EKS does not install it by default. You add it as an EKS add-on. Without it, the HPA sees no figures and never scales.
+2. **The pod template sets `resources.requests`.** The HPA measures CPU as a percentage of each pod's request. With no request, there is no percentage.
+
+**Important:** The HPA adds pods, not worker nodes. When the nodes are full, the new pods wait as `Pending` until EKS Auto Mode, or a node autoscaler such as Karpenter, adds EC2 instances.
+
+```powershell
+# Manual: set the Deployment to 6 pods
+kubectl scale deployment/my-web-api --replicas=6
+
+# Automatic: keep average CPU near 50% of each pod's request, with 3 to 10 pods
+#   --cpu-percent   the target average CPU use, as a percentage of the request
+#   --min / --max   the fewest and most pods allowed
+kubectl autoscale deployment/my-web-api --cpu-percent=50 --min=3 --max=10
+
+# See the HPA's current CPU reading and pod count
+kubectl get hpa
+```
+
+**Important:** `kubectl scale` changes only the live Deployment, not your file. If you later run `kubectl apply` with a file that still says `replicas: 3`, the Deployment drops back to 3. Change the file. When an HPA manages a Deployment, remove `replicas` from the file, so the two do not fight.
+
 Full lessons: [Lesson 26](26-understanding-kubernetes-pods.md#3-scaling-out-with-more-pods), [Lesson 21](21-what-is-eks.md#4-the-data-plane-step-by-step).
+Official docs: [Horizontal Pod Autoscaler on EKS](https://docs.aws.amazon.com/eks/latest/userguide/horizontal-pod-autoscaler.html), [Metrics Server on EKS](https://docs.aws.amazon.com/eks/latest/userguide/metrics-server.html), [Kubernetes HPA](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/).
 
 ---
 
@@ -163,9 +221,16 @@ spec:
 3. The NLB picks a healthy pod with the matching label, and forwards to port 8080.
 4. The container answers. If a pod is replaced, the NLB's targets update, and traffic goes to healthy pods.
 
+#### What address customers get
+
+- On EKS, a `LoadBalancer` Service gets a **DNS name**, such as `k8s-default-myweb-abc123.elb.us-west-2.amazonaws.com`. It is not one fixed IP address.
+- `kubectl get service` shows that name in the column labelled `EXTERNAL-IP`.
+- Customers outside the VPC can reach it only if the NLB is **internet-facing**. Set the annotation `service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing`. Without it, the NLB can be internal.
+
 **Important:** Each `LoadBalancer` Service creates its own billable load balancer. Without Auto Mode, EKS creates a Classic Load Balancer by default, unless you install the AWS Load Balancer Controller.
 
 Full lesson: [Lesson 25](25-pods-services-and-nodes.md#4-services).
+Official docs: [Network Load Balancers in EKS Auto Mode](https://docs.aws.amazon.com/eks/latest/userguide/auto-configure-nlb.html).
 
 ---
 
@@ -254,6 +319,7 @@ kubectl must be within one minor version of the cluster, such as 1.35 to 1.37 fo
 |:---|:---|
 | "Amazon ECR holds the Deployment." | ECR only stores images. The Deployment is a YAML file you send to the cluster with kubectl. |
 | "The load balancer spreads pods across worker nodes." | The scheduler places pods on nodes. The load balancer spreads *requests* across pods that already run. |
+| "The Horizontal Pod Autoscaler adds worker nodes." | It adds pods. Auto Mode or a node autoscaler adds the EC2 instances. |
 | "Each container in a pod gets its own IP address." | The pod has one IP address. Its containers share it and use different ports. |
 | "To scale, add more containers to the pod." | Run more pods. A pod is one unit on one node. |
 | "Deleting a pod stops my app." | The ReplicaSet starts a replacement. Delete the Deployment instead. |
