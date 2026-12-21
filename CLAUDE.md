@@ -29,6 +29,11 @@ I will paste a lesson's video transcript and/or written text, sometimes with scr
    an image I did not paste, leave `<!-- IMAGE: caption -> images/NN-name.png -->` and ask me for it.
 7. **Update links:** the course `README.md` lesson table (link it, mark it Done), and the
    "Next" link in the previous lesson's header and footer.
+   Also update the section summary, `NN-section-name/README.md`. It is organised by the
+   section's goals: one `###` part per goal, each a short explanation, a small table or
+   "Let's follow" trace, and links to the lessons that teach it. It ends with Common mix-ups
+   and a "Lessons in this section" table that says which goals each lesson covers. I give the
+   goals; if a section has none yet, ask me for them.
 8. **Commit** when a lesson is finished, with a short message naming the lesson, and push if the repo has a remote. Do not ask first.
 9. **Reply briefly** (section 7).
 

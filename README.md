@@ -51,6 +51,8 @@ Quick refresher for the whole section: [Section 2 refresher](02-ecs/README.md)
 
 #### Section 3: Introduction to EKS
 
+Summary of the whole section, by goal: [Section 3 summary](03-introduction-to-eks/README.md)
+
 | # | Lesson | Notes | Status |
 |:---:|:---|:---|:---:|
 | 21 | What is EKS? | [21-what-is-eks.md](03-introduction-to-eks/21-what-is-eks.md) | Done |
