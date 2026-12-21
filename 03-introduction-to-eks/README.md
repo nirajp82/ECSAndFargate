@@ -91,13 +91,27 @@ This sends your Deployment to the Control Plane through the API Server.
 
 ### Part 2: Letting customers in
 
-**Step 8: Create a LoadBalancer Service.** You create a Kubernetes Service of type `LoadBalancer`. AWS creates a load balancer with a DNS address (a web address).
+**Step 8: You send a Service file.** You write `service.yaml` and run `kubectl apply -f service.yaml`. The file says two things. Its `selector` says "send traffic to pods labelled `app: my-web-api`". Its `type: LoadBalancer` says "give me an AWS load balancer". The API Server saves the Service in etcd, just like the Deployment.
 
-**Step 9: Customers visit.** Customers open that address. The load balancer sends each request to a running pod. Customers never need to know which pod or EC2 instance answered.
+**Step 9: Kubernetes makes a list of the matching pods.** A controller in the Control Plane looks for pod records with the label `app: my-web-api` that are running and ready. It writes each one's IP address and port 8080 into a list called an *EndpointSlice*. Each pod got its own IP address from the VPC when it started in Step 7, so the list has three entries, such as `10.0.2.15`, `10.0.3.21` and `10.0.3.22`.
+
+**Step 10: AWS creates the load balancer and gives it the list.** The load balancer controller built into EKS Auto Mode sees the new Service through the API Server. It asks AWS to create a Network Load Balancer with a DNS address (a web address). Then it reads the EndpointSlice, and registers each pod's IP address and port 8080 as a target in the load balancer's target group.
+
+**Step 11: Customers visit.** A customer opens the DNS address. The load balancer picks one target from its list and sends the request straight to that pod's IP address, on port 8080. The `MyWebApi` container inside the pod listens on port 8080, and it answers. Customers never need to know which pod or EC2 instance answered.
+
+**Step 12: When pods change, the list changes.** A new or replacement pod gets a new IP address. The controller updates the EndpointSlice, and the load balancer controller updates the targets to match. Nobody edits the load balancer by hand.
+
+#### How the load balancer finds the right pod, container and EC2 instance
+
+| Question | Answer |
+|:---|:---|
+| Which pods? | The ones whose label matches the Service's `selector`, and that are ready. |
+| Which EC2 instance? | The load balancer does not need to know. It sends to the pod's IP address, and the VPC delivers the request to the EC2 instance that holds that IP address. |
+| Which container? | The one listening on the Service's `targetPort`, 8080, inside the pod. |
 
 ### Part 3: Keeping your application running
 
-**Step 10: Kubernetes replaces lost pods.** If a pod stops, the ReplicaSet sees two pods instead of three. It creates a new pod record. The Scheduler picks an EC2 instance, and the Kubelet starts it. You do nothing.
+**Step 13: Kubernetes replaces lost pods.** If a pod stops, the ReplicaSet sees two pods instead of three. It creates a new pod record. The Scheduler picks an EC2 instance, and the Kubelet starts it. You do nothing.
 
 ### How the pieces work together
 
@@ -278,6 +292,8 @@ metadata:
   annotations:
     # make the load balancer public (reachable from the internet)
     service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+    # send traffic straight to each pod's IP address, not to the EC2 instance
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
 spec:
   type: LoadBalancer                # ask AWS for a load balancer
   loadBalancerClass: eks.amazonaws.com/nlb   # in EKS Auto Mode: a Network Load Balancer
@@ -314,6 +330,7 @@ Once AWS has created the load balancer, the `EXTERNAL-IP` column shows its DNS a
 - **The Control Plane does not handle customer requests.** Once pods run, the load balancer sends requests straight to them.
 - **ClusterIP or LoadBalancer?** ClusterIP is the default type. It can be reached only from inside the cluster. LoadBalancer asks AWS for a load balancer that customers can reach.
 - **Without the `internet-facing` line**, the load balancer may be internal, reachable only inside your VPC.
+- **The `nlb-target-type` line decides where the load balancer sends traffic.** With `ip`, it sends straight to each pod's IP address. With `instance`, it sends to a port on each EC2 instance, and Kubernetes then passes the request on to a pod. Set it yourself rather than relying on a default.
 - **Which load balancer you get depends on your setup.** In EKS Auto Mode, the `loadBalancerClass` line gives a Network Load Balancer. Do not assume every EKS setup does the same.
 - **Warning:** Each LoadBalancer Service creates its own AWS load balancer, and AWS charges for it by the hour.
 
