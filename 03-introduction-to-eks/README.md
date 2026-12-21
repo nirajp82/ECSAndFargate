@@ -15,7 +15,7 @@ This page follows one app, `MyWebApi`, from start to finish, in the order things
 After this section, you should be able to explain:
 
 1. How a container, a pod, a worker node, and a cluster fit together. See [Stage 3](#stage-3-the-copies-start-on-ec2-instances).
-2. What the control plane does, and when. See [When does the control plane decide?](#when-does-the-control-plane-decide) and [Stage 3](#stage-3-the-copies-start-on-ec2-instances).
+2. What the control plane does, and when. See [The whole flow, step by step](#the-whole-flow-step-by-step), [When does the control plane decide?](#when-does-the-control-plane-decide) and [Stage 3](#stage-3-the-copies-start-on-ec2-instances).
 3. How a Deployment and a ReplicaSet keep the right number of copies running. See [Stage 2](#stage-2-you-send-the-deployment) and [Stage 6](#stage-6-something-breaks).
 4. How scaling works when traffic goes up. See [Stage 5](#stage-5-traffic-goes-up).
 5. How a LoadBalancer Service lets customers reach your app. See [Stage 4](#stage-4-customers-arrive).
@@ -35,6 +35,40 @@ Short answers to all five, ready to say out loud, are in [The five goals in your
 | Scheduler | The part of the control plane that picks an EC2 instance for each new copy |
 | Deployment | A file that says "run this image, and keep this many copies" |
 | Service | Gives your copies one fixed address that customers can use |
+
+---
+
+### The whole flow, step by step
+
+**Getting the app running**
+
+1. You build your app into an image, and push it to **Amazon ECR**. ECR only stores it.
+2. You write a **Deployment** file. It says which image to download from Amazon ECR, and how many **copies** of your app to run, for example three.
+3. You send the file with `kubectl apply`. It arrives at the control plane's **API server**.
+4. The API server saves "three copies of this image" in **etcd**, the control plane's notebook.
+5. The Deployment creates a **ReplicaSet**. The ReplicaSet creates three copies (pods), and writes them down through the API server. They are not on any EC2 instance yet.
+6. The **scheduler** notices three copies with no EC2 instance. For each one, it picks an EC2 instance with free space and the right kind, and writes down its choice.
+7. The **kubelet**, a helper on each EC2 instance, sees a copy assigned to its instance. It downloads the image from Amazon ECR and starts the container inside the copy.
+
+**Letting customers in**
+
+8. You create a **Service** of type `LoadBalancer`. AWS creates a load balancer with a web address.
+9. Customers open that address. The load balancer sends each request to one of the running copies.
+
+**Keeping it running**
+
+10. The **ReplicaSet** keeps counting the copies. If one is lost, it creates a new one, and steps 6 and 7 happen again for it.
+
+**Important:** Nobody passes messages directly. Each part writes to the API server, and the next part notices the change there. The scheduler only picks the EC2 instance. It does not create copies, start containers, or keep counting.
+
+| Who | Their one job |
+|:---|:---|
+| Amazon ECR | Stores the image |
+| API server and etcd | Receive your request, and remember it |
+| ReplicaSet | Creates the copies, and keeps the count right |
+| Scheduler | Picks an EC2 instance for each new copy |
+| kubelet | Downloads the image and starts the container on its EC2 instance |
+| Load balancer | Sends each customer request to a running copy |
 
 ---
 
@@ -243,6 +277,9 @@ Full lesson: [Lesson 24](24-install-kubectl-and-eksctl.md).
 |:---|:---|
 | "Pushing an image starts my app." | Amazon ECR only stores it. The app starts when you send a Deployment. |
 | "The scheduler picks an EC2 instance for every customer request." | It picks only when a new copy must start. The load balancer handles requests. |
+| "The Deployment says how many EC2 instances to run." | It says how many copies of your app (pods) to run. EC2 instances are the computers the copies run on. |
+| "The ReplicaSet passes the copies to the scheduler." | The ReplicaSet writes the copies down through the API server. The scheduler notices them there. |
+| "The scheduler keeps the right number of copies running." | That is the ReplicaSet's job. The scheduler only places new copies. |
 | "The scheduler starts the container." | It only picks the EC2 instance. The kubelet on that instance starts the container. |
 | "The scheduler installs Linux or Windows on the EC2 instances." | It only chooses among EC2 instances that already exist. |
 | "To scale, add more containers to one copy." | Run more copies. |
