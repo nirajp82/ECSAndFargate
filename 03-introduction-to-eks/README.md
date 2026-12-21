@@ -154,14 +154,14 @@ The Control Plane has four main parts.
 
 The Scheduler acts only when a **new pod** needs a worker node. It does not act when a customer visits your website. The load balancer handles that.
 
-| Situation | Does the Scheduler choose a worker node? |
-|:---|:---|
-| You upload an image to Amazon ECR. | No. Uploading starts no pods. |
-| You create a Deployment asking for three pods. | Yes, for each new pod. |
-| A customer visits your website. | No. The load balancer handles it. |
-| You increase pods from three to six. | Yes, for the three new pods. |
-| A pod disappears. | Yes, for its replacement. |
-| You release a new version. | Yes, for the new pods. |
+| Situation | Does the Scheduler choose a worker node? | Why? |
+|:---|:---|:---|
+| You upload an image to Amazon ECR. | No. | Amazon ECR only stores the image. No pod record is created, so the Scheduler has nothing to place. |
+| You create a Deployment asking for three pods. | Yes, for each of the three pods. | The ReplicaSet creates three pod records with no worker node written on them. Each one needs a place to run. |
+| A customer visits your website. | No. | The pods are already running. The load balancer sends the request straight to one of them, and Kubernetes is not involved. |
+| You increase pods from three to six. | Yes, for the three new pods only. | The ReplicaSet creates three new pod records. The three pods already running keep their worker nodes, because the Scheduler never moves a running pod. |
+| A pod disappears. | Yes, for its replacement. | The ReplicaSet sees one pod missing and creates a new pod record. That new record needs a worker node, which may be a different one from before. |
+| You release a new version. | Yes, for each new pod. | The Deployment creates a new ReplicaSet for the new version, and it creates new pod records. The old pods are removed, not moved. |
 
 ### What about kubectl commands?
 
