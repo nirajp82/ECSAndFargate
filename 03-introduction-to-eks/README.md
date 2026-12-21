@@ -75,11 +75,11 @@ kubectl apply -f deployment.yaml
 
 This sends your Deployment to the Control Plane through the API Server.
 
-**Step 4: Kubernetes remembers your request.** The API Server saves it in etcd. Think of etcd as a notebook that says "three copies of `MyWebApi`". Kubernetes calls this your **desired state**: what you want the cluster to look like.
+**Step 4: Kubernetes remembers your request.** The API Server saves your Deployment in etcd. Think of etcd as a notebook that says, "I want three copies of `MyWebApi` running." Kubernetes calls this your **desired state**: what you want the cluster to look like.
 
-**Step 5: Kubernetes creates the pods.** The Deployment creates a ReplicaSet. The ReplicaSet creates three pod records, one for each copy. These pods have no EC2 instance yet.
+**Step 5: Kubernetes creates the pod records.** The Deployment creates a ReplicaSet. The ReplicaSet creates three pod records, one for each copy. A pod record is a description saved in the Control Plane: which image to run and which port it uses. No EC2 instance has been chosen yet. Kubernetes knows the pods must exist, but your application is not running yet.
 
-**Step 6: The Scheduler chooses where each pod runs.** The Scheduler looks at the worker nodes (EC2 instances). It picks one with enough free space for each pod, and writes its choice on the pod record.
+**Step 6: The Scheduler chooses where each pod runs.** The Scheduler looks for pod records that have no worker node written on them, and finds three. For each one, it checks the worker nodes (EC2 instances) and picks one with enough free CPU and memory. It writes that node's name on the pod record. Two pods can be placed on the same node.
 
 | Pod | EC2 instance chosen |
 |:---|:---|
@@ -87,7 +87,7 @@ This sends your Deployment to the Control Plane through the API Server.
 | Pod 2 | B |
 | Pod 3 | B |
 
-**Step 7: The Kubelet starts your application.** The Kubelet on each EC2 instance looks for pods assigned to its instance. The Kubelet on B finds two. It downloads the image and starts the containers. Your application is now running.
+**Step 7: The Kubelet starts your application.** The Kubelet on each EC2 instance keeps watching for pod records that name its instance. The Kubelet on B finds two, and the Kubelet on A finds one. Each Kubelet tells the container runtime to download the image from Amazon ECR and start the container. The container runtime is the program on the EC2 instance that actually runs containers; on EKS it is containerd. Your `MyWebApi` application is now running inside each pod.
 
 ### Part 2: Letting customers in
 
@@ -101,13 +101,13 @@ This sends your Deployment to the Control Plane through the API Server.
 
 ### How the pieces work together
 
-The ReplicaSet, Scheduler and Kubelet never call each other. Each one reads and updates the same pod records, kept by the Control Plane:
+The ReplicaSet, Scheduler and Kubelet never call each other. Each one reads and updates the same pod records, kept by the Control Plane, and each one has exactly one job.
 
-1. The ReplicaSet creates the record.
-2. The Scheduler writes an EC2 instance on it.
-3. The Kubelet on that instance starts the pod.
-
-**Remember:** The Scheduler does not create pods, start containers, or count copies. It only chooses where new pods run.
+| Component | Its one job | What it does not do |
+|:---|:---|:---|
+| ReplicaSet | Makes sure the right number of pods exist. It creates a pod record whenever one is missing. | It does not choose an EC2 instance. |
+| Scheduler | Chooses which EC2 instance runs each new pod, and writes that choice on the pod record. | It does not create pods or start containers. |
+| Kubelet | Starts the containers for the pods assigned to its EC2 instance, through the container runtime, and keeps them running. | It does not choose which pods it gets. |
 
 ---
 
