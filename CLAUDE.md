@@ -29,14 +29,16 @@ I will paste a lesson's video transcript and/or written text, sometimes with scr
    an image I did not paste, leave `<!-- IMAGE: caption -> images/NN-name.png -->` and ask me for it.
 7. **Update links:** the course `README.md` lesson table (link it, mark it Done), and the
    "Next" link in the previous lesson's header and footer.
-   Also update the section summary, `NN-section-name/README.md`. It is organised by the
-   section's goals, one `###` part per goal, and reads like a patient tutor talking: a
-   **Short answer** in two or three plain sentences, one everyday comparison, an official
-   diagram from the web (kubernetes.io or AWS docs, with the source named), short numbered
-   steps, a "Good to know" list, a "Say it in your own words" answer, and links to the lessons.
-   Leave internals out of the summary (lessons keep them). It ends with the whole journey in
-   one story, Common mix-ups, and a "Lessons in this section" table. I give the goals; if a
-   section has none yet, ask me for them.
+   Also update the section summary, `NN-section-name/README.md`. It follows the app's life in
+   time order, one `###` stage per step (for example: push the image, send the Deployment, the
+   copies start, customers arrive, traffic grows, something breaks, a new version). Each stage
+   is short numbered steps in plain words, says what you do, what happens, and who decides, and
+   ends with a short "Good to know". Start with the goals (each linking to the stage that answers
+   it), a small "Words used on this page" table, and a one-table view of the whole flow. End with
+   "The goals in your own words", Common mix-ups, and a "Lessons in this section" table. Use
+   only one or two pictures that show what words cannot, from official docs with the source
+   named. Leave internals out (lessons keep them). I give the goals; if a section has none
+   yet, ask me for them.
 8. **Commit** when a lesson is finished, with a short message naming the lesson, and push if the repo has a remote. Do not ask first.
 9. **Reply briefly** (section 7).
 

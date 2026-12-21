@@ -264,7 +264,7 @@ After you apply it, `kubectl get service echoserver` shows a DNS name under `EXT
 4. The request reaches that pod on port 8080. The container answers.
 5. If that pod is replaced, the NLB's targets are updated, and the next request goes to a healthy pod.
 
-The [Section 3 summary](README.md#goal-5-how-customers-reach-your-app) explains the DNS name and the internet-facing setting.
+The [Section 3 summary](README.md#stage-4-customers-arrive) explains the DNS name and the internet-facing setting.
 
 **Important:** A Service of type `LoadBalancer` creates a real, billable AWS load balancer. Deleting the Service deletes the load balancer.
 

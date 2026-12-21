@@ -126,7 +126,7 @@ The three pods are identical copies, made from the same pod template. Here they 
 
 The Deployment's job is to hold your desired state and create the ReplicaSet that carries it out. You never write a ReplicaSet yourself.
 
-Why have two objects? Because of updates. When you change the image version in the Deployment, it creates a *new* ReplicaSet for the new version. It then grows the new ReplicaSet and shrinks the old one, a few pods at a time. This is a *rolling update*, and the game stays up throughout. The [Section 3 summary](README.md#updating-to-a-new-version-rolling-update) follows a rolling update step by step.
+Why have two objects? Because of updates. When you change the image version in the Deployment, it creates a *new* ReplicaSet for the new version. It then grows the new ReplicaSet and shrinks the old one, a few pods at a time. This is a *rolling update*, and the game stays up throughout. The [Section 3 summary](README.md#stage-7-you-release-a-new-version) follows a rolling update step by step.
 
 | | Deployment | ReplicaSet |
 |:---|:---|:---|
