@@ -34,8 +34,9 @@ At the end, you will find [each goal explained in your own words](#the-five-lear
 
 | Word | What it means in plain English |
 |:---|:---|
-| Container | Your application packaged with everything it needs to run. |
-| Pod | The place where your container runs. Think of it as one running copy of your application. |
+| Image | Your application packaged with everything it needs to run. It is a stored file, so nothing runs yet. Think of it as a recipe. |
+| Container | One running copy of an image. Think of it as a dish cooked from the recipe. |
+| Pod | A wrapper that Kubernetes puts around one or more containers, usually just one. Kubernetes never runs a container on its own; it always runs a pod. Think of it as the plate the dish is served on. |
 | Worker node | An EC2 instance (a computer in AWS) that runs your pods. |
 | Cluster | The whole Kubernetes environment: the Control Plane and the worker nodes. |
 | Control Plane | The management part of Kubernetes. It keeps track of what should be running and organises the work. AWS runs it for you in EKS. |
@@ -49,7 +50,9 @@ At the end, you will find [each goal explained in your own words](#the-five-lear
 | Load Balancer | Receives customer requests and sends each one to a running pod. |
 | Namespace | A way to group resources inside a cluster, like folders. |
 
-**Remember:** a container runs inside a pod. A pod runs on a worker node. Worker nodes are part of a cluster.
+**Remember:** an image is stored, and a container is that image running. A container runs inside a pod. A pod runs on a worker node. Worker nodes are part of a cluster.
+
+**Important:** People often say "pod" and "container" as if they meant the same thing, because most pods hold exactly one container. They are still different things. The container is your running application. The pod is the wrapper that Kubernetes schedules, starts and replaces.
 
 ---
 
@@ -441,6 +444,7 @@ For installation, see [Lesson 24 — Install kubectl and eksctl](24-install-kube
 | "Uploading an image to Amazon ECR starts my application." | Amazon ECR only stores the image. Your application starts after you send a Deployment. |
 | "The Scheduler chooses an EC2 instance for every customer request." | The Scheduler only places new pods. The load balancer handles customer requests. |
 | "The Deployment says how many EC2 instances to create." | The Deployment says how many pods you want. |
+| "A container is my packaged application." | That is the image. A container is the image running. |
 | "A pod and a container are the same thing." | A container runs inside a pod. A pod can hold one or more containers. |
 | "The ReplicaSet chooses the EC2 instance." | The ReplicaSet keeps the pod count. The Scheduler chooses the EC2 instance. |
 | "The Scheduler keeps the right number of pods running." | That is the ReplicaSet's job. The Scheduler only places pods. |
