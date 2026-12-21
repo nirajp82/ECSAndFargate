@@ -79,6 +79,17 @@ Full lessons: [Lesson 25](25-pods-services-and-nodes.md), [Lesson 26](26-underst
 
 **Short answer:** The control plane is the cluster's brain. It decides **which worker node** runs each pod, and it keeps checking that everything is running the way you asked. If something breaks, it fixes it. On EKS, AWS runs the control plane for you.
 
+#### What "decides which worker node runs each pod" means
+
+Your cluster has several worker nodes, which are EC2 instances that already exist. When a new copy of your app (a pod) needs to start, it has to go on one of them. The control plane picks which one.
+
+It picks a worker node that:
+
+1. has enough free space (CPU and memory) for the pod, and
+2. is the right kind. A Linux app needs a Linux worker node. A Windows app needs a Windows worker node.
+
+The control plane does not create worker nodes or install Windows or Linux on them. It only chooses among the worker nodes that are already there.
+
 Think of a restaurant manager. The manager does not cook. The manager decides which cook makes each dish, and checks that every order gets made.
 
 ![The control plane holds the API server, scheduler, controller manager, and etcd. Each node runs a kubelet and kube-proxy, and talks to the API server](../images/section3-control-plane.png)
