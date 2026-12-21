@@ -46,9 +46,9 @@ Short answers to all five, ready to say out loud, are in [The five goals in your
 2. You write a **Deployment** file. It says which image to download from Amazon ECR, and how many **copies** of your app to run, for example three.
 3. You send the file with `kubectl apply`. It arrives at the control plane's **API server**.
 4. The API server saves "three copies of this image" in **etcd**, the control plane's notebook.
-5. The Deployment creates a **ReplicaSet**. The ReplicaSet adds three copies (pods) to the control plane's list. Each copy has an **"EC2 instance" box that is still empty**.
-6. The **scheduler** keeps checking that list for copies with an empty box. It finds the three new ones. For each, it picks an EC2 instance with free space and the right kind, and **writes that instance's name in the box**.
-7. The **kubelet**, a helper on each EC2 instance, keeps checking the same list for copies with **its own instance's name** in the box. It finds one, downloads the image from Amazon ECR, and starts the container inside the copy.
+5. The Deployment creates a **ReplicaSet**, and the ReplicaSet creates three copies of your app (pods). For now, each copy is only a note: *"Run MyWebApi. EC2 instance: not chosen yet."*
+6. The **scheduler** looks for notes that say "not chosen yet". For each one, it picks an EC2 instance with free space, and changes the note to *"EC2 instance: B"*.
+7. Every EC2 instance runs a small helper program called the **kubelet**. The kubelet on B looks for notes that say "B". It downloads the image from Amazon ECR and starts your app.
 
 **Letting customers in**
 
@@ -61,21 +61,15 @@ Short answers to all five, ready to say out loud, are in [The five goals in your
 
 #### How steps 5, 6, and 7 connect
 
-The ReplicaSet, the scheduler, and the kubelet never talk to each other. They all read and write **one shared list** of copies, kept by the API server. Think of order slips pinned to a kitchen board.
+The ReplicaSet, the scheduler, and the kubelet never talk to each other. They each read and change the same note, which the control plane keeps:
 
-Here is one copy's slip on that list, step by step:
+| Step | The note says | Who changed it |
+|:---:|:---|:---|
+| 5 | "Run MyWebApi. EC2 instance: not chosen yet." | The ReplicaSet created it |
+| 6 | "Run MyWebApi. EC2 instance: B." | The scheduler |
+| 7 | "Run MyWebApi. EC2 instance: B. Running." | The kubelet on B |
 
-| After step | Copy | Image | EC2 instance box | Who wrote it |
-|:---:|:---|:---|:---|:---|
-| 5 | `my-web-api-1` | `my-web-api:1.0` | *(empty)* | The ReplicaSet |
-| 6 | `my-web-api-1` | `my-web-api:1.0` | `B` | The scheduler |
-| 7 | `my-web-api-1` | `my-web-api:1.0` | `B`, and now running | The kubelet on B |
-
-- The **ReplicaSet** pins up a slip with the box empty.
-- The **scheduler** looks for slips with an empty box, and writes an instance name in it.
-- The **kubelet** on each EC2 instance looks for slips with its own name, and starts those copies.
-
-**Important:** Nobody passes messages directly. Each part writes to the API server, and the next part notices the change there. The scheduler only picks the EC2 instance. It does not create copies, start containers, or keep counting.
+**Important:** The scheduler only picks the EC2 instance. It does not create copies, start containers, or keep counting.
 
 | Who | Their one job |
 |:---|:---|
