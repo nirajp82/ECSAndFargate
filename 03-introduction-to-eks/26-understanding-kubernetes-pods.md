@@ -43,6 +43,7 @@ Kubernetes never runs a container on its own. Every container runs inside a pod.
 - Each pod gets one private IP address from your VPC. Other pods in the cluster reach it at that address.
 - All containers in a pod share that address. They reach each other at `localhost`.
 - So each container in a pod must listen on a different port. The port decides which container gets a request.
+- Separate pods can all use the same port, such as 80, because each pod has its own IP address.
 - Most pods hold one container. A second, helper container in the same pod is called a *sidecar*.
 
 #### Scaling out
@@ -246,24 +247,11 @@ When every node is full, Kubernetes cannot place new pods. They wait in the `Pen
 5. The new instance joins the cluster as node 2. The scheduler places the waiting pod there.
 6. The pods are now spread across two nodes. Each one has its own IP address.
 
-```mermaid
-flowchart LR
-    subgraph cluster["EKS cluster, in your VPC"]
-        subgraph n1["Node 1: EC2 instance, full"]
-            a1["Pod 10.0.1.15"]
-            a2["Pod 10.0.1.16"]
-            a3["Pod 10.0.1.17"]
-            a4["Pod 10.0.1.18"]
-            a5["Pod 10.0.1.19"]
-        end
-        subgraph n2["Node 2: EC2 instance, just added"]
-            b1["Pod 10.0.2.40"]
-        end
-    end
-    style cluster fill:#2d4a2d,stroke:#7fbf7f,color:#ffffff
-    style n1 fill:#1e3a5f,stroke:#5b9bd5,color:#ffffff
-    style n2 fill:#5a3a1e,stroke:#d5a05b,color:#ffffff
-```
+![Two worker nodes. The first runs two pods, 192.168.1.5 and 192.168.1.6. The second runs one pod, 192.168.1.54. Each pod holds one container on port 80](../images/26-pods-across-worker-nodes.png)
+
+Every container in the picture listens on port 80, yet nothing clashes. Each pod has its own IP address, so `192.168.1.5:80` and `192.168.1.6:80` are different destinations.
+
+**Important:** The port rule from section 2 applies only inside one pod. Separate pods, even on the same node, can all use the same port.
 
 Sending traffic across all these pods is the job of a Service ([Lesson 25](25-pods-services-and-nodes.md#4-services)).
 
