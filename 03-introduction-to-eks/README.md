@@ -32,6 +32,7 @@ Short answers to all five, ready to say out loud, are in [The five goals in your
 | Worker node | An EC2 instance that runs copies of your app |
 | Cluster | All your worker nodes, plus the control plane |
 | Control plane | The part of the cluster that makes decisions. AWS runs it on EKS. |
+| Scheduler | The part of the control plane that picks an EC2 instance for each new copy |
 | Deployment | A file that says "run this image, and keep this many copies" |
 | Service | Gives your copies one fixed address that customers can use |
 
@@ -43,19 +44,28 @@ Short answers to all five, ready to say out loud, are in [The five goals in your
 |:---:|:---|:---|:---|
 | 1 | Push your image | Amazon ECR stores it. Nothing runs yet. | Nobody: the cluster does not know about it yet |
 | 2 | Send the Deployment | The control plane writes down "three copies" | The control plane |
-| 3 | (nothing) | Each copy is placed on an EC2 instance and started | The control plane picks the EC2 instance |
+| 3 | (nothing) | Each copy is placed on an EC2 instance and started | The **scheduler** picks the EC2 instance |
 | 4 | Create a Service | Customers' requests reach your copies | The load balancer picks a copy for each request |
-| 5 | Ask for more copies | New copies start. More EC2 instances are added if needed. | The control plane, and EKS Auto Mode |
-| 6 | (nothing) | A lost copy is replaced | The control plane |
-| 7 | Release a new version | Old copies are swapped for new ones, a few at a time | The control plane |
+| 5 | Ask for more copies | New copies start. More EC2 instances are added if needed. | The scheduler places them. EKS Auto Mode adds EC2 instances. |
+| 6 | (nothing) | A lost copy is replaced | The control plane notices. The scheduler places the new copy. |
+| 7 | Release a new version | Old copies are swapped for new ones, a few at a time | The scheduler places each new copy |
 
 ---
 
 ### When does the control plane decide?
 
-The control plane picks an EC2 instance **only when a new copy of your app must start**. That happens at a few moments, never on every customer request.
+The control plane has several parts. Each one does one job:
 
-| Moment | Does the control plane pick an EC2 instance? |
+| Part of the control plane | Its job, in plain words |
+|:---|:---|
+| API server | The front desk. Every kubectl command arrives here first. |
+| etcd | The notebook. It remembers what you asked for, such as "three copies". |
+| Controller manager | Keeps counting the copies. If one is missing, it asks for a new one. |
+| **Scheduler** | Picks an EC2 instance for each new copy |
+
+The **scheduler** is the part that picks an EC2 instance. It acts **only when a new copy of your app must start**. That happens at a few moments, never on every customer request.
+
+| Moment | Does the scheduler pick an EC2 instance? |
 |:---|:---|
 | You push an image to Amazon ECR | No. The cluster does not even see the push. |
 | You send a Deployment (Stage 2) | **Yes**, once for each new copy |
@@ -66,9 +76,9 @@ The control plane picks an EC2 instance **only when a new copy of your app must 
 
 #### What about kubectl commands?
 
-A kubectl command makes the control plane pick an EC2 instance only if the command leads to **new copies** starting.
+A kubectl command makes the scheduler pick an EC2 instance only if the command leads to **new copies** starting.
 
-| kubectl command | What it does | Does the control plane pick an EC2 instance? |
+| kubectl command | What it does | Does the scheduler pick an EC2 instance? |
 |:---|:---|:---|
 | `kubectl apply -f deployment.yaml` | Sends your Deployment, or a change to it | **Yes**, if new copies are needed |
 | `kubectl scale deployment/my-web-api --replicas=6` | Asks for more copies | **Yes**, for each extra copy |
@@ -77,7 +87,7 @@ A kubectl command makes the control plane pick an EC2 instance only if the comma
 | `kubectl get pods`, `kubectl describe pod <name>` | Only shows information | No. Nothing changes. |
 | `kubectl apply -f service.yaml` | Creates the Service and load balancer | No. It starts no copies. |
 
-**Important:** Once a copy is placed on an EC2 instance, it stays there. The control plane never moves a running copy for a customer request.
+**Important:** Once the scheduler places a copy on an EC2 instance, it stays there. The scheduler never moves a running copy, and never handles customer requests.
 
 ---
 
@@ -108,7 +118,7 @@ That is all. Amazon ECR only stores the image. The cluster does not know about i
 
 ### Stage 3: The copies start on EC2 instances
 
-This is the moment the control plane picks an EC2 instance for each copy.
+This is the moment the **scheduler** picks an EC2 instance for each copy.
 
 Imagine your cluster has three EC2 instances:
 
@@ -118,17 +128,18 @@ Imagine your cluster has three EC2 instances:
 | B | Plenty | Linux | **Yes** |
 | C | Plenty | Windows | No: `MyWebApi` is a Linux app |
 
-1. The control plane looks for an EC2 instance with enough free space, of the right kind. It picks B.
-2. EC2 instance B creates the copy (the pod) and gives it its own IP address.
-3. B downloads the `MyWebApi` image from Amazon ECR.
-4. B starts your container **inside** the copy.
-5. The same happens for the other two copies.
+1. The **scheduler** looks for an EC2 instance with enough free space, of the right kind. It picks B, and writes that choice down.
+2. The kubelet, a small helper program on each EC2 instance, sees that a new copy belongs to B.
+3. EC2 instance B creates the copy (the pod) and gives it its own IP address.
+4. B downloads the `MyWebApi` image from Amazon ECR.
+5. B starts your container **inside** the copy.
+6. The same happens for the other two copies.
 
 ![Your application is built into a Docker image, stored in Amazon ECR, and run as a pod on a worker node, which is an EC2 instance](../images/26-image-to-pod.png)
 
 **Good to know:**
 
-- The control plane does not create EC2 instances, or install Linux or Windows on them. It only chooses among the ones that exist.
+- The scheduler does not create EC2 instances, or install Linux or Windows on them. It only chooses among the ones that exist.
 - If no EC2 instance fits, the copy waits (Kubernetes calls this `Pending`) until EKS Auto Mode adds one.
 - A copy usually holds one container. If it holds two, they share one IP address, so each uses a different port.
 
@@ -158,7 +169,7 @@ Each copy has its own IP address, but those addresses change whenever a copy is 
 
 1. More customers arrive. You change the number of copies from 3 to 6, or the **Horizontal Pod Autoscaler (HPA)** does it for you.
 2. The ReplicaSet sees three copies but wants six. It creates three more.
-3. The control plane picks an EC2 instance for each new copy, as in Stage 3.
+3. The scheduler picks an EC2 instance for each new copy, as in Stage 3.
 4. If every EC2 instance is full, the new copies wait. **EKS Auto Mode** adds an EC2 instance, and they start there.
 5. The new copies have the same label, so the load balancer starts sending them requests.
 
@@ -178,9 +189,9 @@ Each copy has its own IP address, but those addresses change whenever a copy is 
 ### Stage 6: Something breaks
 
 1. EC2 instance B breaks, and one copy is lost.
-2. The control plane keeps counting. It sees two copies, but you asked for three.
+2. The controller manager keeps counting. It sees two copies, but you asked for three.
 3. The ReplicaSet creates a new copy.
-4. The control plane picks a healthy EC2 instance for it, as in Stage 3.
+4. The scheduler picks a healthy EC2 instance for it, as in Stage 3.
 5. The load balancer starts sending requests to the new copy. Nobody had to do anything.
 
 **Good to know:**
@@ -193,7 +204,7 @@ Each copy has its own IP address, but those addresses change whenever a copy is 
 ### Stage 7: You release a new version
 
 1. You change the image in the Deployment from version 1.0 to 1.1, and send it again.
-2. The Deployment starts one copy of version 1.1. The control plane picks an EC2 instance for it.
+2. The Deployment starts one copy of version 1.1. The scheduler picks an EC2 instance for it.
 3. Once the new copy is ready, one old copy stops.
 4. This repeats until every copy runs version 1.1. This is called a **rolling update**.
 
@@ -205,7 +216,7 @@ Your app stays up the whole time. By default, at least three quarters of your co
 
 **Goal 1: Container, pod, worker node, cluster.** "My container runs inside a pod, which is one copy of my app. The pod runs on a worker node, which is an EC2 instance. All the worker nodes, plus the control plane, make the cluster."
 
-**Goal 2: The control plane.** "The control plane makes the decisions, and AWS runs it on EKS. Whenever a new copy must start, it picks an EC2 instance with free space and the right kind. It keeps counting the copies, and replaces any that are lost. It does not handle customer requests."
+**Goal 2: The control plane.** "The control plane makes the decisions, and AWS runs it on EKS. Its controller manager keeps counting the copies, and asks for a new one when one is lost. Its scheduler picks an EC2 instance with free space and the right kind for every new copy. It does not handle customer requests."
 
 **Goal 3: Deployment and ReplicaSet.** "I write a Deployment that says which image and how many copies. It creates a ReplicaSet, which keeps exactly that many copies running and replaces any that die. For a new version, the Deployment swaps copies a few at a time."
 
@@ -231,8 +242,9 @@ Full lesson: [Lesson 24](24-install-kubectl-and-eksctl.md).
 | Wrong idea | What really happens |
 |:---|:---|
 | "Pushing an image starts my app." | Amazon ECR only stores it. The app starts when you send a Deployment. |
-| "The control plane picks an EC2 instance for every customer request." | It picks only when a new copy must start. The load balancer handles requests. |
-| "The control plane installs Linux or Windows on the EC2 instances." | It only chooses among EC2 instances that already exist. |
+| "The scheduler picks an EC2 instance for every customer request." | It picks only when a new copy must start. The load balancer handles requests. |
+| "The scheduler starts the container." | It only picks the EC2 instance. The kubelet on that instance starts the container. |
+| "The scheduler installs Linux or Windows on the EC2 instances." | It only chooses among EC2 instances that already exist. |
 | "To scale, add more containers to one copy." | Run more copies. |
 | "The HPA adds EC2 instances." | It adds copies. EKS Auto Mode or Karpenter adds EC2 instances. |
 | "Deleting a copy stops my app." | A new copy starts. Delete the Deployment instead. |
