@@ -127,15 +127,15 @@ The ReplicaSet, Scheduler and Kubelet never call each other. Each one reads and 
 
 ## The whole process at a glance
 
-| Stage | What you do | What happens | Who is responsible? |
+| Stage | What you do | What happens | Who does what |
 |:---:|:---|:---|:---|
-| 1 | Upload your image | Amazon ECR stores it. Nothing runs yet. | Amazon ECR |
-| 2 | Send a Deployment | Kubernetes records that you want three copies. | Control Plane, Deployment, ReplicaSet |
-| 3 | Nothing | Pods are placed on EC2 instances and started. | Scheduler picks; Kubelet starts |
-| 4 | Create a Service | Customers get an address to reach your application. | AWS creates the load balancer |
-| 5 | Ask for more copies | More pods start. More EC2 capacity may be added. | ReplicaSet, Scheduler, EKS Auto Mode |
-| 6 | Nothing | A missing pod is replaced. | ReplicaSet, Scheduler, Kubelet |
-| 7 | Release a new version | Old pods are slowly replaced with new ones. | Deployment, ReplicaSet, Scheduler, Kubelet |
+| 1 | You upload your image. | The image is stored. Nothing runs yet. | Amazon ECR stores the image. |
+| 2 | You send a Deployment. | Kubernetes records that you want three copies, and creates three pod records. | The API Server saves your request in etcd.<br>The Deployment creates a ReplicaSet.<br>The ReplicaSet creates the three pod records. |
+| 3 | Nothing. Kubernetes does it for you. | Each pod is given an EC2 instance, and its container starts. | The Scheduler chooses an EC2 instance for each pod.<br>The Kubelet on that EC2 instance starts the container. |
+| 4 | You create a Service. | AWS creates a load balancer, and customers get an address. | Kubernetes lists the pods that match the Service's label.<br>The load balancer controller in EKS Auto Mode creates the load balancer and registers those pods as targets. |
+| 5 | You ask for more copies. | More pods start. More EC2 instances may be added. | The ReplicaSet creates the new pod records.<br>The Scheduler places them.<br>If no EC2 instance has room, EKS Auto Mode adds one.<br>The Kubelet starts the containers. |
+| 6 | Nothing. Kubernetes does it for you. | A missing pod is replaced. | The ReplicaSet creates a new pod record.<br>The Scheduler places it.<br>The Kubelet starts it. |
+| 7 | You release a new version. | Old pods are replaced with new ones, a few at a time. | The Deployment creates a new ReplicaSet for the new version.<br>The Scheduler places its pods, and the Kubelets start them.<br>The old pods are removed as the new ones become ready. |
 
 ---
 
