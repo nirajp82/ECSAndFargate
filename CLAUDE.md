@@ -32,8 +32,10 @@ I will paste a lesson's video transcript and/or written text, sometimes with scr
    Also update the section summary, `NN-section-name/README.md`. It follows the app's life in
    time order, one `###` stage per step (for example: push the image, send the Deployment, the
    copies start, customers arrive, traffic grows, something breaks, a new version). Each stage
-   is short numbered steps in plain words, says what you do, what happens, and who decides, and
-   ends with a short "Good to know". Start with the goals (each linking to the stage that answers
+   is numbered steps in plain words, says what you do, what happens, and who is responsible, and
+   ends with "Important things to remember". Explain fully rather than tersely: name each
+   component's job, answer the obvious "what if" questions, and keep commands and YAML with
+   what each line means. `03-introduction-to-eks/README.md` is the model to follow. Start with the goals (each linking to the stage that answers
    it), a small "Words used on this page" table, and a one-table view of the whole flow. End with
    "The goals in your own words", Common mix-ups, and a "Lessons in this section" table. Use
    only one or two pictures that show what words cannot, from official docs with the source
