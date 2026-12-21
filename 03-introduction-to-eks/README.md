@@ -64,6 +64,19 @@ The control plane picks an EC2 instance **only when a new copy of your app must 
 | A copy or an EC2 instance breaks (Stage 6) | **Yes**, for the replacement copy |
 | You release a new version (Stage 7) | **Yes**, for each new-version copy |
 
+#### What about kubectl commands?
+
+A kubectl command makes the control plane pick an EC2 instance only if the command leads to **new copies** starting.
+
+| kubectl command | What it does | Does the control plane pick an EC2 instance? |
+|:---|:---|:---|
+| `kubectl apply -f deployment.yaml` | Sends your Deployment, or a change to it | **Yes**, if new copies are needed |
+| `kubectl scale deployment/my-web-api --replicas=6` | Asks for more copies | **Yes**, for each extra copy |
+| `kubectl delete pod <name>` | Deletes one copy | **Yes**, for the replacement copy |
+| `kubectl rollout undo deployment/my-web-api` | Goes back to the old version | **Yes**, for each old-version copy |
+| `kubectl get pods`, `kubectl describe pod <name>` | Only shows information | No. Nothing changes. |
+| `kubectl apply -f service.yaml` | Creates the Service and load balancer | No. It starts no copies. |
+
 **Important:** Once a copy is placed on an EC2 instance, it stays there. The control plane never moves a running copy for a customer request.
 
 ---
