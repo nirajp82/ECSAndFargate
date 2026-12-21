@@ -20,7 +20,7 @@ After this section, you should be able to:
 4. [Explain how scaling works when traffic increases.](#4-scaling-when-traffic-increases)
 5. [Explain how a Service of type LoadBalancer exposes pods to external traffic.](#5-a-loadbalancer-service-exposes-pods)
 
-Also on this page: [Tools](#tools), [Common mix-ups](#common-mix-ups), and [Lessons in this section](#lessons-in-this-section).
+Also on this page: [6. Follow the whole journey](#6-follow-the-whole-journey-from-image-to-load-balanced-app), [Tools](#tools), [Common mix-ups](#common-mix-ups), and [Lessons in this section](#lessons-in-this-section).
 
 ---
 
@@ -169,6 +169,74 @@ Full lesson: [Lesson 25](25-pods-services-and-nodes.md#4-services).
 
 ---
 
+### 6. Follow the whole journey: from image to load-balanced app
+
+This part joins the five goals into one story. It starts with a container image of `MyWebApi`, a .NET web API, and ends with customers reaching six copies of it.
+
+**Important:** Keep two questions apart. *Where does each pod run?* The scheduler decides. *Which pod gets each request?* The Service and its load balancer decide.
+
+#### Let's follow the image all the way
+
+**Store the image**
+
+1. You build `MyWebApi` into a Docker image on your laptop.
+2. You push the image to Amazon Elastic Container Registry (Amazon ECR). ECR only stores it. Nothing runs yet.
+
+**Tell the cluster what you want**
+
+3. You write a Deployment file. It names the image in ECR and says `replicas: 3`.
+4. You run `kubectl apply -f deployment.yaml`. kubectl sends the file to the cluster's API server.
+5. The API server saves "three `MyWebApi` pods" in etcd. This is the desired state.
+
+**Wrap the container in a pod**
+
+6. The Deployment creates a ReplicaSet, whose only job is to keep three pods.
+7. The ReplicaSet sees none and creates three pod records from the Deployment's pod template. Each says "one container, from this image, on port 8080".
+
+The container is not converted into a pod. The pod is a wrapper that Kubernetes creates around the container. At this point the pods are only records, with no worker node yet.
+
+**Give each pod a worker node**
+
+8. The scheduler checks each worker node's free CPU, memory, and IP addresses, and picks a node for each pod.
+9. The kubelet on each chosen node sees the new pod assigned to it.
+10. The node pulls the image from Amazon ECR, using the node's IAM role for permission.
+11. containerd starts the container inside the pod. The pod gets a private IP address from the VPC.
+
+**Let customers in**
+
+12. You apply a Service of type `LoadBalancer` that selects pods labelled `app: my-web-api`.
+13. AWS creates a Network Load Balancer (NLB) with a DNS name.
+14. A customer's request reaches the NLB on port 80. The NLB forwards it to one healthy pod on port 8080.
+
+**Scale when traffic grows**
+
+15. You change `replicas` to 6. The ReplicaSet creates three more pods, and the scheduler places them.
+16. If every node is full, the extra pods wait as `Pending`. EKS Auto Mode adds an EC2 instance, and they start there.
+17. The new pods carry the same label, so the Service sends traffic to them at once.
+
+**Heal when something fails**
+
+18. A node dies and takes one pod with it. The ReplicaSet counts five, wants six, and creates a new pod.
+19. The scheduler places the new pod on a healthy node, and the Service starts sending it traffic.
+
+#### Who does what
+
+| Who | Their job in the journey |
+|:---|:---|
+| Amazon ECR | Stores the image |
+| You, with kubectl | Send the Deployment and the Service to the cluster |
+| Deployment and ReplicaSet | Keep the right number of pods |
+| Scheduler | Chooses a worker node for each pod |
+| kubelet and containerd | Pull the image and start the container on the node |
+| Service and its load balancer | Send each customer request to a healthy pod |
+| EKS Auto Mode | Adds EC2 instances when pods have nowhere to run |
+
+#### The answer in five sentences
+
+You push the image to Amazon ECR, then apply a Deployment that names the image and the replica count. The Deployment creates a ReplicaSet, which creates the pods, each wrapping one container. The scheduler places each pod on a worker node, and that node pulls the image and starts the container. A `LoadBalancer` Service gives the pods one public address and spreads requests across them. To scale, raise the replica count, and Auto Mode adds nodes when they are full.
+
+---
+
 ### Tools
 
 | Tool | What it talks to | Use it when |
@@ -184,6 +252,8 @@ kubectl must be within one minor version of the cluster, such as 1.35 to 1.37 fo
 
 | Wrong idea | What really happens |
 |:---|:---|
+| "Amazon ECR holds the Deployment." | ECR only stores images. The Deployment is a YAML file you send to the cluster with kubectl. |
+| "The load balancer spreads pods across worker nodes." | The scheduler places pods on nodes. The load balancer spreads *requests* across pods that already run. |
 | "Each container in a pod gets its own IP address." | The pod has one IP address. Its containers share it and use different ports. |
 | "To scale, add more containers to the pod." | Run more pods. A pod is one unit on one node. |
 | "Deleting a pod stops my app." | The ReplicaSet starts a replacement. Delete the Deployment instead. |
