@@ -44,7 +44,7 @@ At the end, you will find [each goal explained in your own words](#the-five-lear
 | etcd | The Control Plane's database. It remembers what you asked Kubernetes to run. |
 | Deployment | Says which application image to use and how many copies you want. |
 | ReplicaSet | Makes sure that number of pods exists. If a pod disappears, it creates a new one. |
-| Scheduler | Decides which worker node runs each new pod. |
+| Scheduler | Decides which worker node (EC2 instance) runs each new pod. It looks for a node with enough free CPU and memory and the right operating system, then writes that node's name on the pod record. It does not start the pod. The Kubelet on that node starts it. |
 | Kubelet | A small program on each worker node. It starts the pods given to its node and keeps them running. |
 | Service | Gives your application one fixed address, even when pods come and go. |
 | Load Balancer | Receives customer requests and sends each one to a running pod. |
