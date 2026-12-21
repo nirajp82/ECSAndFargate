@@ -77,59 +77,67 @@ Full lessons: [Lesson 25](25-pods-services-and-nodes.md), [Lesson 26](26-underst
 
 ### Goal 2: What the control plane does
 
-**Short answer:** The control plane is the cluster's brain. It decides **which worker node** runs each pod, and it keeps checking that everything is running the way you asked. If something breaks, it fixes it. On EKS, AWS runs the control plane for you.
+**Short answer:** The control plane is the part of the cluster that makes decisions. It has two jobs:
 
-#### What "decides which worker node runs each pod" means
+1. **Pick a place for each copy of your app.** Your cluster has a few EC2 instances (worker nodes). When a new copy of your app (a pod) must start, the control plane chooses which EC2 instance it goes on.
+2. **Keep checking, and fix problems.** If you asked for three copies and only two are running, it starts another one.
 
-Your cluster has several worker nodes, which are EC2 instances that already exist. When a new copy of your app (a pod) needs to start, it has to go on one of them. The control plane picks which one.
+On EKS, AWS runs the control plane for you.
 
-It picks a worker node that:
+Think of a restaurant manager. The manager does not cook. The manager decides which cook makes each dish, and makes sure every order gets made.
 
-1. has enough free space (CPU and memory) for the pod, and
-2. is the right kind. A Linux app needs a Linux worker node. A Windows app needs a Windows worker node.
+#### Job 1: picking a place for each copy
 
-The control plane does not create worker nodes or install Windows or Linux on them. It only chooses among the worker nodes that are already there.
+Imagine your cluster has three EC2 instances, and a new copy of your app must start.
 
-Think of a restaurant manager. The manager does not cook. The manager decides which cook makes each dish, and checks that every order gets made.
+| EC2 instance | Free space | Kind | Can the copy go here? |
+|:---|:---|:---|:---|
+| A | Full | Linux | No: no space left |
+| B | Plenty | Linux | **Yes** |
+| C | Plenty | Windows | No: your app is a Linux app |
+
+The control plane puts the copy on instance B. It looks for two things: enough free space, and the right kind of instance.
+
+**Important:** The control plane does not create EC2 instances, and it does not install Linux or Windows on them. It only chooses among the instances that already exist. If none fits, the copy waits until a new instance is added.
+
+#### Job 2: keep checking, and fix problems
+
+1. You ask for three copies.
+2. The control plane writes that down.
+3. It keeps counting how many copies are really running.
+4. If an EC2 instance breaks and one copy is lost, it counts two instead of three.
+5. It starts a new copy, and picks a place for it (Job 1).
+
+#### What is inside the control plane
 
 ![The control plane holds the API server, scheduler, controller manager, and etcd. Each node runs a kubelet and kube-proxy, and talks to the API server](../images/section3-control-plane.png)
 
-#### The four parts of the brain
+*Source: Kubernetes documentation (kubernetes.io), CC BY 4.0.*
 
 | Part | Its job, in plain words |
 |:---|:---|
-| API server | The front desk. Every request, from you or from the nodes, goes through it. |
-| etcd | The notebook. It remembers what you asked for, and what is running now. |
-| Scheduler | Picks a worker node for each new pod. |
-| Controller manager | Keeps checking "what I asked for" against "what is running", and fixes any difference. |
+| API server | The front desk. All requests go through it. |
+| etcd | The notebook. It remembers what you asked for. |
+| Scheduler | Does Job 1: picks an EC2 instance for each new copy. |
+| Controller manager | Does Job 2: keeps counting and fixing. |
 
-Each worker node has a helper called the **kubelet**. It asks the control plane "what should I run?", then starts those pods.
+On each EC2 instance, a small helper called the **kubelet** asks the control plane "what should I run?", then starts those copies.
 
-#### Step by step: what happens when you ask for pods
-
-1. You type a `kubectl` command. kubectl is the tool that sends your request to the control plane.
-2. The API server writes down what you want, for example "three pods".
-3. The controller manager notices that three pods are wanted, but none exist. It creates them.
-4. The scheduler looks for worker nodes with enough free room, and picks one for each pod.
-5. The kubelet on each picked node starts the pod.
-
-#### Placing pods versus sending traffic
-
-**Important:** Placing pods and sending customer traffic are two different jobs.
+#### Do not mix this up with the load balancer
 
 | Question | Who answers it |
 |:---|:---|
-| Which worker node should this pod **run** on? | The scheduler, inside the control plane |
-| Which pod should this customer **request** go to? | The Service and its load balancer (Goal 5) |
+| Which EC2 instance should this copy **run** on? | The control plane (the scheduler) |
+| Which copy should this customer **request** go to? | The load balancer (Goal 5) |
 
 #### Good to know
 
-- If the control plane stops answering, pods that are already running keep running. Only changes wait.
-- On EKS, AWS spreads the control plane over three data centres. It costs $0.10 per cluster per hour.
+- If the control plane stops working, copies that are already running keep running. Only changes wait.
+- On EKS, the control plane costs $0.10 per cluster per hour.
 
 #### Say it in your own words
 
-"The control plane is the brain of the cluster, and AWS runs it on EKS. The scheduler decides which worker node each pod runs on. The controllers keep checking that what is running matches what I asked for, and fix any difference. The load balancer is a separate thing. It only sends traffic to pods that are already running."
+"The control plane makes the decisions, and AWS runs it on EKS. When a new copy of my app must start, it picks an EC2 instance with free space and the right kind, Linux or Windows. It keeps counting the copies, and starts a new one if one is lost. The load balancer is different: it only sends customer requests to copies that are already running."
 
 Full lesson: [Lesson 21](21-what-is-eks.md).
 
