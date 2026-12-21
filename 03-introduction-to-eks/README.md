@@ -123,6 +123,26 @@ The ReplicaSet, Scheduler and Kubelet never call each other. Each one reads and 
 | Scheduler | Chooses which EC2 instance runs each new pod, and writes that choice on the pod record. | It does not create pods or start containers. |
 | Kubelet | Starts the containers for the pods assigned to its EC2 instance, through the container runtime, and keeps them running. | It does not choose which pods it gets. |
 
+#### The same flow in one picture
+
+![What happens after kubectl apply: kubectl sends the request to the API Server, which saves it in etcd. The Controller Manager creates the pods, the Scheduler binds each pod to a worker node, and the Kubelet on that node asks the container runtime to pull the image and start the container. The CNI plugin gives the pod its IP address, and the Kubelet reports the pod's status back to the API Server.](../images/section3-kubectl-apply-flow.png)
+
+The numbers in the picture match the steps above.
+
+| Number in the picture | What happens | Step above |
+|:---:|:---|:---:|
+| 1 | kubectl sends your file to the API Server. | 3 |
+| 2 | The API Server saves your request in etcd. | 4 |
+| 3 | The Controller Manager, where the Deployment and ReplicaSet do their work, creates the pod records. | 5 |
+| 4 and 5 | The Scheduler picks a worker node for each pod and writes it on the pod record ("Bind Pod to Node"). | 6 |
+| 6 and 7 | The Kubelet on that worker node tells the container runtime (containerd) to download the image and start the container. | 7 |
+| 8 | The CNI plugin gives the pod its own IP address. CNI is the networking program on each worker node; on EKS it is the Amazon VPC CNI, so the address comes from your VPC. | 7 |
+| 9 | The Kubelet reports the pod's status, such as `Running`, back to the API Server. | 7 |
+
+**Important:** Arrows 4 and 5 are drawn as if the Controller Manager talks to the Scheduler, and the Scheduler talks to the Kubelet. In fact, each of them only talks to the API Server, as the table above says. The arrows show the order things happen in, not who calls whom.
+
+The kube-proxy box at the bottom belongs to Part 2. It is the program on each worker node that passes Service traffic inside the cluster to a healthy pod.
+
 ---
 
 ## The whole process at a glance
