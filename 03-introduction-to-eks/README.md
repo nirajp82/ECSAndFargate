@@ -133,7 +133,7 @@ The ReplicaSet, Scheduler and Kubelet never call each other. Each one reads and 
 | 2 | You send a Deployment. | Kubernetes records that you want three copies, and creates three pod records. | The API Server saves your request in etcd.<br>The Deployment creates a ReplicaSet.<br>The ReplicaSet creates the three pod records. |
 | 3 | Nothing. Kubernetes does it for you. | Each pod is given an EC2 instance, and its container starts. | The Scheduler chooses an EC2 instance for each pod.<br>The Kubelet on that EC2 instance starts the container. |
 | 4 | You create a Service. | AWS creates a load balancer, and customers get an address. | Kubernetes lists the pods that match the Service's label.<br>The load balancer controller in EKS Auto Mode creates the load balancer and registers those pods as targets. |
-| 5 | You ask for more copies. | More pods start. More EC2 instances may be added. | The ReplicaSet creates the new pod records.<br>The Scheduler places them.<br>If no EC2 instance has room, EKS Auto Mode adds one.<br>The Kubelet starts the containers. |
+| 5 | Nothing, once you have set up an HPA with a minimum and a maximum. | More pods start. More EC2 instances may be added. | The HPA raises the number of copies when CPU use goes up.<br>The ReplicaSet creates the new pod records.<br>The Scheduler places them.<br>If no EC2 instance has room, EKS Auto Mode adds one.<br>The Kubelet starts the containers. |
 | 6 | Nothing. Kubernetes does it for you. | A missing pod is replaced. | The ReplicaSet creates a new pod record.<br>The Scheduler places it.<br>The Kubelet starts it. |
 | 7 | You release a new version. | Old pods are replaced with new ones, a few at a time. | The Deployment creates a new ReplicaSet for the new version.<br>The Scheduler places its pods, and the Kubelets start them.<br>The old pods are removed as the new ones become ready. |
 
@@ -159,7 +159,7 @@ The Scheduler acts only when a **new pod** needs a worker node. It does not act 
 | You upload an image to Amazon ECR. | No. | Amazon ECR only stores the image. No pod record is created, so the Scheduler has nothing to place. |
 | You create a Deployment asking for three pods. | Yes, for each of the three pods. | The ReplicaSet creates three pod records with no worker node written on them. Each one needs a place to run. |
 | A customer visits your website. | No. | The pods are already running. The load balancer sends the request straight to one of them, and Kubernetes is not involved. |
-| You increase pods from three to six. | Yes, for the three new pods only. | The ReplicaSet creates three new pod records. The three pods already running keep their worker nodes, because the Scheduler never moves a running pod. |
+| The HPA, or you, increase pods from three to six. | Yes, for the three new pods only. | The ReplicaSet creates three new pod records. The three pods already running keep their worker nodes, because the Scheduler never moves a running pod. |
 | A pod disappears. | Yes, for its replacement. | The ReplicaSet sees one pod missing and creates a new pod record. That new record needs a worker node, which may be a different one from before. |
 | You release a new version. | Yes, for each new pod. | The Deployment creates a new ReplicaSet for the new version, and it creates new pod records. The old pods are removed, not moved. |
 
@@ -338,23 +338,61 @@ Once AWS has created the load balancer, the `EXTERNAL-IP` column shows its DNS a
 
 ### Stage 5: More customers arrive — scaling your application
 
-Traffic grows, and three pods are not enough. You want six. Running more pods is called **scaling**.
+Traffic grows, and three pods are not enough. Running more pods is called **scaling**. You do not want to watch the traffic and change the number yourself, so you let the **Horizontal Pod Autoscaler (HPA)** do it.
+
+The HPA works like an EC2 Auto Scaling group, with one difference: you set the minimum and the maximum, but not the desired number. The HPA works out the desired number from usage.
+
+| Setting | EC2 Auto Scaling group | HPA |
+|:---|:---|:---|
+| Minimum | You set it, such as 3. | You set `minReplicas`, such as 3. |
+| Maximum | You set it, such as 10. | You set `maxReplicas`, such as 10. |
+| Desired | You set it, or a scaling policy changes it. | You do not set it. The HPA calculates it from usage and keeps changing it, between the minimum and the maximum. |
+
+#### Step 1: Write the HPA file
+
+```yaml
+# File: C:\eks-demo\hpa.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler          # you are creating an HPA
+metadata:
+  name: my-web-api
+spec:
+  scaleTargetRef:                      # which Deployment the HPA controls
+    apiVersion: apps/v1
+    kind: Deployment
+    name: my-web-api
+  minReplicas: 3                       # never fewer than 3 pods
+  maxReplicas: 10                      # never more than 10 pods
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70       # aim to keep average CPU across the pods at 70%
+```
+
+```powershell
+kubectl apply -f C:\eks-demo\hpa.yaml   # creates the HPA; from now on it sets the number of pods
+kubectl get hpa my-web-api              # shows current CPU, the target, and the current number of pods
+```
 
 #### What happens
 
-1. **You ask for more pods.** You change the number from three to six, by hand with kubectl or automatically with the Horizontal Pod Autoscaler (HPA).
-2. **The ReplicaSet sees three pods but wants six**, so it creates three more.
-3. **The Scheduler places the new pods** on EC2 instances with space.
-4. **If every EC2 instance is full**, the new pods wait as `Pending`. EKS Auto Mode adds an EC2 instance, and the Scheduler places them there.
-5. **Customers reach the new pods.** They have the same label, so the Service finds them and the load balancer sends them requests.
+1. **The HPA checks usage**, every 15 seconds by default. It reads each pod's CPU use from the Metrics Server.
+2. **The HPA works out how many pods are needed.** For example, three pods are running at 90% CPU, and the target is 70%. The HPA calculates 3 × 90 ÷ 70 = 3.9, and rounds up to 4.
+3. **The HPA changes the Deployment's number of copies** from three to four. It never goes below 3 or above 10.
+4. **The ReplicaSet sees three pods but wants four**, so it creates one more pod record.
+5. **The Scheduler places the new pod** on an EC2 instance with space.
+6. **If every EC2 instance is full**, the new pod waits as `Pending`. EKS Auto Mode adds an EC2 instance, and the Scheduler places the pod there.
+7. **Customers reach the new pod.** It has the same label, so the Service finds it and the load balancer sends it requests.
+8. **When traffic drops, the HPA lowers the number again**, but never below 3. It waits about 5 minutes before removing pods, so a short dip does not cause pods to stop and start over and over.
 
 ![Before: one copy on one EC2 instance. After: four copies spread across three EC2 instances, all behind the same Service](../images/section3-scaling.png)
 
 *Source: [Kubernetes documentation](https://kubernetes.io/docs/tutorials/kubernetes-basics/scale/scale-intro/) (kubernetes.io), CC BY 4.0.*
 
 #### HPA and EKS Auto Mode solve different problems
-
-The **HPA** watches usage, such as CPU. When usage goes up, it raises the number of pods for you.
 
 | Component | What it adds |
 |:---|:---|
@@ -365,10 +403,10 @@ The **HPA** watches usage, such as CPU. When usage goes up, it raises the number
 
 - **Scaling means more pods**, not more containers in one pod.
 - **The HPA does not create EC2 instances.** EKS Auto Mode, or a tool such as Karpenter, adds them.
-- **The HPA needs two things:** the Metrics Server (not installed by default on EKS) and CPU requests set on your containers.
-- **To scale by hand**, run `kubectl scale deployment/my-web-api --replicas=6`.
+- **The HPA needs two things.** It needs the Metrics Server, which is not installed by default on EKS. It also needs CPU requests set on your containers, because "70% CPU" means 70% of what each container requested.
+- **Scaling by hand is only for a quick test or an emergency.** Run `kubectl scale deployment/my-web-api --replicas=6`. If an HPA controls the Deployment, it soon changes the number back to what it calculates.
 
-**Important:** `kubectl scale` changes only the live cluster. If your YAML file still says three and you apply it again, you go back to three. Keep your file up to date.
+**Important:** Once an HPA controls a Deployment, remove the `replicas:` line from `deployment.yaml`. Otherwise, every `kubectl apply -f deployment.yaml` resets the number of pods to that line's value, and the HPA then has to scale up again.
 
 ---
 
@@ -436,7 +474,7 @@ kubectl rollout undo deployment/my-web-api
 
 **Goal 4: How does scaling work?**
 
-"Scaling means changing the number of pods. I can do it by hand with kubectl, or automatically with the Horizontal Pod Autoscaler. The Scheduler places the new pods. If there is no room, EKS Auto Mode adds EC2 instances."
+"Scaling means changing the number of pods. I set a minimum, a maximum and a CPU target in a Horizontal Pod Autoscaler, and it works out the number of pods for me. Scaling by hand with kubectl is only for tests. The Scheduler places the new pods. If there is no room, EKS Auto Mode adds EC2 instances."
 
 **Goal 5: How does a LoadBalancer Service help customers reach my application?**
 
